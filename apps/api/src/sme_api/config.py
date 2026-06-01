@@ -26,9 +26,20 @@ class Settings(BaseSettings):
 
     # LLM provider selection. "mock" needs no API key and runs the whole system
     # end-to-end — the default so the project is runnable out of the box.
-    llm_provider: Literal["mock", "anthropic"] = "mock"
+    #   mock       — deterministic, no key
+    #   anthropic  — Claude (anthropic_api_key)
+    #   groq/gemini/openai — OpenAI-compatible adapter (llm_api_key), preset base_url+model
+    llm_provider: Literal["mock", "anthropic", "groq", "gemini", "openai"] = "mock"
+
+    # Anthropic provider
     anthropic_api_key: str = ""
     anthropic_model: str = "claude-sonnet-4-6"
+
+    # OpenAI-compatible providers (groq/gemini/openai). base_url + model default
+    # from a preset per provider; override here only if you need to.
+    llm_api_key: str = ""
+    llm_base_url: str = ""
+    llm_model: str = ""
 
     # Datastores
     database_url: str = "postgresql+asyncpg://sme:sme@localhost:5432/sme"

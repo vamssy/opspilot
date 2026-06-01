@@ -74,14 +74,26 @@ WhatsApp-style placeholder.
 
 ### Using a real model
 
-Set in `.env`:
+The agent is provider-agnostic. Switch from the mock to a real model with one
+env change — no code changes.
+
+**Groq (free, recommended).** Get a key at <https://console.groq.com> (no card):
 
 ```
-LLM_PROVIDER=anthropic
-ANTHROPIC_API_KEY=sk-ant-...
+LLM_PROVIDER=groq
+LLM_API_KEY=gsk_...
+# LLM_MODEL defaults to llama-3.3-70b-versatile
 ```
 
-and install the extra: `pip install -e "./apps/api[anthropic]"`.
+**Other providers** use the same OpenAI-compatible adapter:
+
+```
+LLM_PROVIDER=gemini   LLM_API_KEY=...   # gemini-2.0-flash  (aistudio.google.com)
+LLM_PROVIDER=openai   LLM_API_KEY=...   # gpt-4o-mini
+LLM_PROVIDER=anthropic ANTHROPIC_API_KEY=sk-ant-...  # claude-sonnet-4-6
+```
+
+Restart the API after changing `.env`. `.env` is gitignored — keys never reach the repo.
 
 ## Roadmap
 

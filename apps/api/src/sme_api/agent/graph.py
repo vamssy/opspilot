@@ -13,9 +13,10 @@ from __future__ import annotations
 
 import json
 import uuid
+from datetime import datetime, timezone
 
 from langgraph.graph import END, StateGraph
-from sme_schemas import AgentTurn
+from sme_schemas import AgentTurn, ProposedTurn
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..llm.base import LLMClient, LLMMessage
@@ -94,19 +95,31 @@ class AgentGraph:
                 LLMMessage(role="user", content=f"[system] Previous tool call invalid: {err}")
             )
 
-        turn = None
+        proposed = None
         last_err = None
-        for _ in range(2):  # one retry on invalid structured output, then escalate
+        for attempt in range(2):  # one retry on invalid structured output, then escalate
             try:
                 with span("llm.plan", trace_id=state["trace_id"], provider=self.llm.name):
-                    turn, _usage = await self.llm.generate_structured(
-                        system=system, messages=messages, response_model=AgentTurn
+                    proposed, _usage = await self.llm.generate_structured(
+                        system=system, messages=messages, response_model=ProposedTurn
                     )
                 break
             except Exception as e:  # noqa: BLE001
                 last_err = str(e)
+                if attempt == 0:
+                    # Feed the error back so the retry can correct invalid values
+                    # (e.g. an off-enum intent or tool_name).
+                    messages.append(
+                        LLMMessage(
+                            role="user",
+                            content=(
+                                "[system] Your previous response was invalid: "
+                                f"{last_err[:300]}. Re-emit using only allowed values."
+                            ),
+                        )
+                    )
 
-        if turn is None:
+        if proposed is None:
             return {
                 "turn": None,
                 "escalate": True,
@@ -114,8 +127,12 @@ class AgentGraph:
                 "guard_summary": f"Planner failed to produce a valid turn: {last_err}",
             }
 
-        # The conversation id is authoritative from context, not the model.
-        turn.conversation_id = uuid.UUID(state["conversation_id"])
+        # The orchestrator owns conversation_id + generated_at (never the model).
+        turn = AgentTurn.from_proposed(
+            proposed,
+            conversation_id=uuid.UUID(state["conversation_id"]),
+            generated_at=datetime.now(timezone.utc),
+        )
         return {"turn": turn, "intent": turn.intent}
 
     async def guard(self, state: AgentState) -> dict:
@@ -129,6 +146,24 @@ class AgentGraph:
             "guard_summary": decision.summary,
         }
 
+    @staticmethod
+    def _inject_ambient(tool_name: str, args: dict, ctx: ToolContext) -> dict:
+        """Force trusted ambient fields into tool args (ids + phone), overriding
+        anything the model supplied. This both fixes reliability (the LLM never has
+        to fabricate UUIDs) and is a security control (it cannot target another
+        conversation/customer)."""
+        a = dict(args)
+        cid = str(ctx.conversation_id)
+        if tool_name in ("create_lead", "draft_quote", "handoff_to_human"):
+            a["conversation_id"] = cid
+        if tool_name in ("update_customer", "draft_quote") and ctx.customer_id:
+            a["customer_id"] = str(ctx.customer_id)
+        if tool_name == "create_lead" and ctx.customer_phone:
+            a["phone"] = ctx.customer_phone
+        if tool_name == "schedule_followup" and ctx.lead_id:
+            a["lead_id"] = str(ctx.lead_id)
+        return a
+
     async def tool_dispatch(self, state: AgentState) -> dict:
         turn = state["turn"]
         ctx = ToolContext(
@@ -138,6 +173,7 @@ class AgentGraph:
             lead_id=uuid.UUID(state["lead_id"]) if state.get("lead_id") else None,
             turn_id=uuid.UUID(state["turn_id"]),
             trace_id=state["trace_id"],
+            customer_phone=state.get("customer_phone"),
         )
 
         results = []
@@ -147,12 +183,13 @@ class AgentGraph:
         new_lead_id = state.get("lead_id")
 
         for call in turn.tool_calls[:MAX_TOOL_CALLS_PER_TURN]:
-            key = f"{call.tool_name}:{json.dumps(call.arguments, sort_keys=True, default=str)}"
+            args = self._inject_ambient(call.tool_name, call.arguments, ctx)
+            key = f"{call.tool_name}:{json.dumps(args, sort_keys=True, default=str)}"
             if key in seen:  # loop detection (PRD §5.3): reject identical repeat
                 continue
             seen.add(key)
 
-            res = await dispatch(self.registry, call.tool_name, call.arguments, ctx)
+            res = await dispatch(self.registry, call.tool_name, args, ctx)
             results.append(res)
             if res.status == "schema_error":
                 schema_errors.append(f"{call.tool_name}: {res.error}")
@@ -190,25 +227,26 @@ class AgentGraph:
                 )
                 results.append(handoff)
 
-        out = {"tool_results": results, "lead_id": new_lead_id}
-
-        # Three failures, or persistent schema errors past the retry budget → escalate.
+        # Always reset schema_errors/replan to THIS run's outcome so a clean
+        # re-dispatch can't be re-routed on a stale value (which would loop).
+        out = {
+            "tool_results": results,
+            "lead_id": new_lead_id,
+            "schema_errors": schema_errors,
+            "replan": False,
+        }
         if failures >= 3:
             out.update(escalate=True, escalation_reason="repeated_tool_failure")
         elif schema_errors and state.get("retries", 0) < 1:
-            out.update(schema_errors=schema_errors, retries=state.get("retries", 0) + 1)
-        elif schema_errors:
+            out.update(replan=True, retries=state.get("retries", 0) + 1)
+        elif schema_errors:  # retry budget exhausted, still invalid
             out.update(escalate=True, escalation_reason="repeated_tool_failure")
         return out
 
     def _after_dispatch(self, state: AgentState) -> str:
         if state.get("escalate"):
             return "escalate"
-        if (
-            state.get("schema_errors")
-            and state.get("retries", 0) <= 1
-            and not _dispatched_clean(state)
-        ):
+        if state.get("replan"):
             return "plan"
         return "finalize"
 
@@ -225,6 +263,7 @@ class AgentGraph:
             lead_id=uuid.UUID(state["lead_id"]) if state.get("lead_id") else None,
             turn_id=uuid.UUID(state["turn_id"]),
             trace_id=state["trace_id"],
+            customer_phone=state.get("customer_phone"),
         )
         # Invoke handoff_to_human through the dispatcher so it is logged + traced.
         handoff = await dispatch(
@@ -258,8 +297,6 @@ class AgentGraph:
         return {"final_reply": reply, "final_message_type": msg_type}
 
     async def run(self, state: AgentState) -> AgentState:
-        return await self.app.ainvoke(state)
-
-
-def _dispatched_clean(state: AgentState) -> bool:
-    return not state.get("schema_errors")
+        # Low recursion limit: a healthy turn is classify→plan→guard→dispatch
+        # (→ at most one replan) →finalize. Anything more is a bug, not a feature.
+        return await self.app.ainvoke(state, config={"recursion_limit": 12})

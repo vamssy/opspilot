@@ -9,6 +9,7 @@ are bound to the loop that created them.
 
 from __future__ import annotations
 
+import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
@@ -28,6 +29,22 @@ _TABLES = (
     "customers, conversations, messages, leads, quotes, followups, "
     "escalation_events, tool_call_logs, audit_logs, users"
 )
+
+
+@pytest.fixture(autouse=True)
+def _force_mock_llm(monkeypatch):
+    """Tests always run on the deterministic mock provider, regardless of what
+    .env sets (env vars override the dotenv file in pydantic-settings). Clearing
+    the caches makes get_settings()/get_llm_client() re-read per test."""
+    from sme_api.config import get_settings
+    from sme_api.llm import get_llm_client
+
+    monkeypatch.setenv("LLM_PROVIDER", "mock")
+    get_settings.cache_clear()
+    get_llm_client.cache_clear()
+    yield
+    get_settings.cache_clear()
+    get_llm_client.cache_clear()
 
 
 async def _ensure_test_db() -> None:

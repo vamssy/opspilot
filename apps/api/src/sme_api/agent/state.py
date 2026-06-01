@@ -31,6 +31,7 @@ class AgentState(TypedDict, total=False):
     tool_results: list[DispatchResult]
     schema_errors: list[str]
     retries: int
+    replan: bool
 
     # ── outputs ──
     early_exit: bool

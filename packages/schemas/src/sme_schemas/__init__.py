@@ -4,7 +4,7 @@ Both the API service and (via generated TypeScript types) the frontend depend on
 this package, so the contract can never drift between layers.
 """
 
-from .agent import AgentTurn, ToolInvocation
+from .agent import AgentTurn, ProposedTurn, ToolInvocation
 from .enums import (
     BudgetBand,
     HandoffReason,
@@ -35,6 +35,7 @@ from .tools import (
 __all__ = [
     # agent
     "AgentTurn",
+    "ProposedTurn",
     "ToolInvocation",
     # enums
     "Intent",

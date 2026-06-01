@@ -12,10 +12,35 @@ tool-calling — ideal for a portfolio demo.
 
 from __future__ import annotations
 
+import copy
 import json
 from typing import Any
 
 from .base import LLMClient, LLMMessage, LLMUsage
+
+
+def _loosen_schema(schema: dict[str, Any]) -> dict[str, Any]:
+    """Strip `enum`/`format` constraints from a JSON schema.
+
+    Some providers (notably Groq) validate the tool schema server-side and reject
+    the WHOLE call with an opaque 400 if any single value is off-enum — we never
+    see the output to repair it. We instead send a permissive schema, keep the
+    allowed values in the prompt as guidance, and enforce them ourselves with
+    Pydantic (turning a dead-end 400 into a clean retry-with-feedback)."""
+    s = copy.deepcopy(schema)
+
+    def strip(node: Any) -> None:
+        if isinstance(node, dict):
+            node.pop("enum", None)
+            node.pop("format", None)
+            for v in node.values():
+                strip(v)
+        elif isinstance(node, list):
+            for v in node:
+                strip(v)
+
+    strip(s)
+    return s
 
 # provider -> (base_url, default_model)
 PRESETS: dict[str, tuple[str, str]] = {
@@ -63,7 +88,7 @@ class OpenAICompatibleLLMClient(LLMClient):
             "function": {
                 "name": "emit",
                 "description": f"Emit a valid {response_model.__name__} object.",
-                "parameters": response_model.model_json_schema(),
+                "parameters": _loosen_schema(response_model.model_json_schema()),
             },
         }
         resp = await self._client.chat.completions.create(

@@ -15,7 +15,7 @@ import re
 from datetime import datetime, timedelta, timezone
 from uuid import UUID, uuid4
 
-from sme_schemas import AgentTurn, ToolInvocation
+from sme_schemas import ProposedTurn, ToolInvocation
 
 from .base import LLMClient, LLMMessage, LLMUsage
 
@@ -151,7 +151,7 @@ class MockLLMClient(LLMClient):
             input_tokens=_approx_tokens(system) + sum(_approx_tokens(m.content) for m in messages),
             output_tokens=60,
         )
-        if response_model is AgentTurn:
+        if response_model is ProposedTurn:
             return self._plan(system, messages), usage  # type: ignore[return-value]
         try:
             return response_model(), usage  # type: ignore[call-arg]
@@ -167,7 +167,7 @@ class MockLLMClient(LLMClient):
 
     # ── planning ─────────────────────────────────────────────────────────────
 
-    def _plan(self, system: str, messages: list[LLMMessage]) -> AgentTurn:
+    def _plan(self, system: str, messages: list[LLMMessage]) -> ProposedTurn:
         ctx = _parse_context(system)
         conv_id = UUID(ctx["conversation_id"]) if ctx.get("conversation_id") else uuid4()
         customer_id = ctx.get("customer_id")
@@ -183,7 +183,6 @@ class MockLLMClient(LLMClient):
         # Opt-out / spam (normally caught before planning).
         if re.search(r"\b(stop|unsubscribe|opt[\s-]?out)\b", low):
             return self._turn(
-                conv_id,
                 "opt_out",
                 0.95,
                 [],
@@ -192,7 +191,6 @@ class MockLLMClient(LLMClient):
             )
         if any(w in low for w in ("complaint", "angry", "terrible", "refund", "awful")):
             return self._turn(
-                conv_id,
                 "complaint",
                 0.5,
                 [],
@@ -275,7 +273,7 @@ class MockLLMClient(LLMClient):
             "preferred_area": "confirmed" if area else "missing",
             "intent": "confirmed" if intent != "other" else "missing",
         }
-        return self._turn(conv_id, top_intent, 0.9, tool_calls, reply, qual)
+        return self._turn(top_intent, 0.9, tool_calls, reply, qual)
 
     @staticmethod
     def _compose_reply(created, wants_quote, name, area, budget) -> str:
@@ -298,9 +296,8 @@ class MockLLMClient(LLMClient):
         return "Thanks! Could you tell me which area you're interested in?"
 
     @staticmethod
-    def _turn(conv_id, intent, confidence, tool_calls, reply, qual) -> AgentTurn:
-        return AgentTurn(
-            conversation_id=conv_id,
+    def _turn(intent, confidence, tool_calls, reply, qual) -> ProposedTurn:
+        return ProposedTurn(
             intent=intent,
             confidence=confidence,
             tool_calls=tool_calls,
@@ -308,7 +305,6 @@ class MockLLMClient(LLMClient):
             escalate=False,  # the deterministic guard layer decides escalation
             escalation_reason=None,
             qualification_state=qual,
-            generated_at=datetime.now(timezone.utc),
         )
 
 

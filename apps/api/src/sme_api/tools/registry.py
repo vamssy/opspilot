@@ -28,6 +28,7 @@ class ToolContext:
     lead_id: uuid.UUID | None
     turn_id: uuid.UUID
     trace_id: str
+    customer_phone: str | None = None
 
 
 Handler = Callable[[BaseModel, ToolContext], Awaitable[BaseModel]]

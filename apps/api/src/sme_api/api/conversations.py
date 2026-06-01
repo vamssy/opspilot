@@ -5,9 +5,11 @@ from __future__ import annotations
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..db.base import get_session
+from ..db.models import ToolCallLog
 from ..repositories import conversations as conv_repo
 from ..repositories import customers as cust_repo
 from ..util import normalize_phone
@@ -16,6 +18,7 @@ from .dto import (
     ConversationRead,
     CreateConversationRequest,
     MessageRead,
+    ToolCallRead,
 )
 
 router = APIRouter(prefix="/api/v1/conversations", tags=["conversations"])
@@ -67,3 +70,18 @@ async def get_conversation(
         **base.model_dump(),
         messages=[MessageRead.model_validate(m) for m in msgs],
     )
+
+
+@router.get("/{conversation_id}/tool-calls", response_model=list[ToolCallRead])
+async def list_tool_calls(
+    conversation_id: UUID,
+    session: AsyncSession = Depends(get_session),
+) -> list[ToolCallRead]:
+    """Ordered tool-call log for a conversation — powers the dashboard replay
+    view (PRD §10.3)."""
+    res = await session.execute(
+        select(ToolCallLog)
+        .where(ToolCallLog.conversation_id == conversation_id)
+        .order_by(ToolCallLog.created_at.asc())
+    )
+    return [ToolCallRead.model_validate(t) for t in res.scalars().all()]

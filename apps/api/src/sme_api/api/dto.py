@@ -93,6 +93,37 @@ class PatchLeadRequest(BaseModel):
     qualification_notes: str | None = None
 
 
+# ── Tool calls (replay/audit) ─────────────────────────────────────────────────
+
+
+class ToolCallRead(_ORM):
+    id: UUID
+    turn_id: UUID
+    tool_name: str
+    arguments: dict
+    output: dict | None
+    status: str
+    error_message: str | None
+    duration_ms: int | None
+    requires_approval: bool
+    trace_id: str
+    created_at: datetime
+
+
+# ── Escalations ───────────────────────────────────────────────────────────────
+
+
+class EscalationRead(_ORM):
+    id: UUID
+    conversation_id: UUID
+    reason_code: str
+    summary: str
+    suggested_action: str | None
+    urgency: str
+    status: str
+    created_at: datetime
+
+
 # ── Metrics ───────────────────────────────────────────────────────────────────
 
 

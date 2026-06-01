@@ -44,15 +44,11 @@ async def metrics_today(session: AsyncSession = Depends(get_session)) -> TodayMe
     )
 
     pending_approvals = await session.scalar(
-        select(func.count())
-        .select_from(Quote)
-        .where(Quote.status == "pending_approval")
+        select(func.count()).select_from(Quote).where(Quote.status == "pending_approval")
     )
 
     open_escalations = await session.scalar(
-        select(func.count())
-        .select_from(EscalationEvent)
-        .where(EscalationEvent.status == "open")
+        select(func.count()).select_from(EscalationEvent).where(EscalationEvent.status == "open")
     )
 
     conversations_total = await session.scalar(select(func.count()).select_from(Conversation))

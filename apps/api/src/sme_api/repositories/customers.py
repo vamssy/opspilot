@@ -45,8 +45,43 @@ async def upsert_by_phone(
     return customer
 
 
+_WRITABLE = {"name", "email", "preferred_language", "preferred_area", "notes", "do_not_contact"}
+
+
+async def update_fields(
+    session: AsyncSession,
+    customer: Customer,
+    fields: dict,
+    *,
+    actor_type: str = "agent",
+) -> list[str]:
+    """Patch whitelisted customer fields with an audit diff (FR-CRM-4).
+    Returns the list of fields actually changed."""
+    from .audit import diff_dict, record_audit
+
+    bad = set(fields) - _WRITABLE
+    if bad:
+        raise ValueError(f"Field(s) not allowed: {sorted(bad)}")
+
+    before = {k: getattr(customer, k) for k in fields}
+    for k, v in fields.items():
+        setattr(customer, k, v)
+    after = {k: getattr(customer, k) for k in fields}
+
+    d = diff_dict(before, after)
+    if d:
+        await record_audit(
+            session,
+            table_name="customers",
+            row_id=customer.id,
+            action="update",
+            diff=d,
+            actor_type=actor_type,
+        )
+    await session.flush()
+    return list(d.keys())
+
+
 async def list_customers(session: AsyncSession, *, limit: int = 50) -> list[Customer]:
-    res = await session.execute(
-        select(Customer).order_by(Customer.created_at.desc()).limit(limit)
-    )
+    res = await session.execute(select(Customer).order_by(Customer.created_at.desc()).limit(limit))
     return list(res.scalars().all())

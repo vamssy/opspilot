@@ -1,13 +1,10 @@
 """Test fixtures: an isolated Postgres test database with a fresh schema.
 
-We use a dedicated `sme_test` database. Everything is function-scoped so each
-test runs on its own event loop with its own engine — asyncpg connections are
-bound to the loop that created them, so sharing a session-scoped engine across
-per-test loops triggers "another operation in progress". Function scope avoids
-that entirely; the per-test create_all/TRUNCATE overhead is negligible here.
-
-The FastAPI `get_session` dependency is overridden onto the test DB and an httpx
-AsyncClient drives the ASGI app in-process.
+We point the app's *global* engine/sessionmaker at a dedicated `sme_test`
+database so both request-scoped sessions (via get_session) and the agent runner
+(via get_sessionmaker) hit the same isolated DB. Everything is function-scoped so
+each test runs on its own event loop with its own engine — asyncpg connections
+are bound to the loop that created them.
 """
 
 from __future__ import annotations
@@ -17,14 +14,15 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
+import sme_api.db.base as dbbase
 from sme_api.config import get_settings
-from sme_api.db.base import Base, get_session
+from sme_api.db.base import Base
 from sme_api.main import app
 
 _base_url = get_settings().database_url
 TEST_DB = "sme_test"
 TEST_URL = _base_url.rsplit("/", 1)[0] + f"/{TEST_DB}"
-ADMIN_URL = _base_url  # connects to the default db to issue CREATE DATABASE
+ADMIN_URL = _base_url
 
 _TABLES = (
     "customers, conversations, messages, leads, quotes, followups, "
@@ -44,28 +42,30 @@ async def _ensure_test_db() -> None:
 
 
 @pytest_asyncio.fixture
-async def client():
+async def db_factory():
     await _ensure_test_db()
     engine = create_async_engine(TEST_URL)
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
         await conn.execute(text(f"TRUNCATE {_TABLES} RESTART IDENTITY CASCADE"))
-
     factory = async_sessionmaker(engine, expire_on_commit=False)
 
-    async def _override_get_session():
-        async with factory() as s:
-            try:
-                yield s
-                await s.commit()
-            except Exception:
-                await s.rollback()
-                raise
+    # Redirect the app's global engine/sessionmaker to the test DB.
+    orig = (dbbase._engine, dbbase._sessionmaker)
+    dbbase._engine, dbbase._sessionmaker = engine, factory
+    yield factory
+    dbbase._engine, dbbase._sessionmaker = orig
+    await engine.dispose()
 
-    app.dependency_overrides[get_session] = _override_get_session
+
+@pytest_asyncio.fixture
+async def client(db_factory):
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as ac:
         yield ac
 
-    app.dependency_overrides.clear()
-    await engine.dispose()
+
+@pytest_asyncio.fixture
+async def db(db_factory):
+    async with db_factory() as session:
+        yield session

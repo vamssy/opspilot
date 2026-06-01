@@ -149,8 +149,12 @@ async def main() -> None:
                     customer_id=first_lead.customer_id,
                     lead_id=first_lead.id,
                     line_items=[
-                        {"sku": "MAR-2BR-A", "description": "2BR Marina annual rent",
-                         "unit_price_aed": "145000.00", "quantity": 1}
+                        {
+                            "sku": "MAR-2BR-A",
+                            "description": "2BR Marina annual rent",
+                            "unit_price_aed": "145000.00",
+                            "quantity": 1,
+                        }
                     ],
                     subtotal_aed=Decimal("145000.00"),
                     discount_pct=Decimal("8.00"),

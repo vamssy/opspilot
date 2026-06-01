@@ -33,9 +33,7 @@ async def list_leads(
 
 
 @router.get("/{lead_id}", response_model=LeadRead)
-async def get_lead(
-    lead_id: UUID, session: AsyncSession = Depends(get_session)
-) -> LeadRead:
+async def get_lead(lead_id: UUID, session: AsyncSession = Depends(get_session)) -> LeadRead:
     lead = await lead_repo.get(session, lead_id)
     if lead is None:
         raise HTTPException(status_code=404, detail="lead not found")
@@ -61,9 +59,7 @@ async def patch_lead(
 
 
 @router.delete("/{lead_id}", status_code=204)
-async def delete_lead(
-    lead_id: UUID, session: AsyncSession = Depends(get_session)
-) -> None:
+async def delete_lead(lead_id: UUID, session: AsyncSession = Depends(get_session)) -> None:
     lead = await lead_repo.get(session, lead_id)
     if lead is None:
         raise HTTPException(status_code=404, detail="lead not found")

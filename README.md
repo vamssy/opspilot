@@ -90,7 +90,9 @@ Built sprint-by-sprint (see PRD §12):
 1. **Foundations** — monorepo, docker datastores, FastAPI + schemas + LLM adapter ✅
 2. **Data model & CRM** — 10 tables + Alembic, async repository layer, CRUD endpoints,
    audit log + soft delete + idempotent upsert, seed script, operator dashboard ✅
-3. Agent loop & tool-calling (LangGraph, 6 tools, WebSocket chat)
+3. **Agent loop & tool-calling** — LangGraph state machine, decorator tool registry,
+   all 6 tools wired to the CRM, structured-output validation + guard layer (escalation
+   as code), WebSocket chat, every tool call logged for replay ✅
 4. Quotes, follow-ups, escalation queue
 5. Knowledge base & policy lookup (pgvector RAG)
 6. Evaluation & hardening (eval set, Promptfoo CI, metrics)

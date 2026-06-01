@@ -2,19 +2,23 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { api, Conversation, Lead, TodayMetrics } from "@/lib/api";
+import { api, Conversation, Escalation, Lead, TodayMetrics } from "@/lib/api";
 
 export default function Dashboard() {
   const [metrics, setMetrics] = useState<TodayMetrics | null>(null);
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [leads, setLeads] = useState<Lead[]>([]);
+  const [escalations, setEscalations] = useState<Escalation[]>([]);
   const [convStatus, setConvStatus] = useState<string>("");
   const [leadTemp, setLeadTemp] = useState<string>("");
   const [err, setErr] = useState<string | null>(null);
 
-  // Metrics tiles refresh every 10s (FR-DASH-3).
+  // Metrics tiles + escalation queue refresh every 10s (FR-DASH-3).
   useEffect(() => {
-    const load = () => api.metricsToday().then(setMetrics).catch((e) => setErr(String(e)));
+    const load = () => {
+      api.metricsToday().then(setMetrics).catch((e) => setErr(String(e)));
+      api.escalations().then(setEscalations).catch(() => {});
+    };
     load();
     const t = setInterval(load, 10_000);
     return () => clearInterval(t);
@@ -129,6 +133,41 @@ export default function Dashboard() {
             </table>
           </Panel>
         </div>
+
+        <Panel title={`Escalations & approvals (${escalations.length} open)`}>
+          <table className="w-full text-sm">
+            <thead className="text-left text-slate-400">
+              <tr>
+                <th className="py-1">Reason</th>
+                <th>Urgency</th>
+                <th>Summary</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {escalations.map((e) => (
+                <tr key={e.id} className="border-t border-slate-100">
+                  <td className="py-2">
+                    <span className="rounded px-2 py-0.5 text-xs bg-red-100 text-red-700">
+                      {e.reason_code}
+                    </span>
+                  </td>
+                  <td className="text-slate-600">{e.urgency}</td>
+                  <td className="text-slate-500 max-w-md truncate">{e.summary}</td>
+                  <td className="text-right">
+                    <Link
+                      href={`/dashboard/conversations/${e.conversation_id}`}
+                      className="text-whatsapp-header hover:underline"
+                    >
+                      view
+                    </Link>
+                  </td>
+                </tr>
+              ))}
+              {escalations.length === 0 && <Empty cols={4} />}
+            </tbody>
+          </table>
+        </Panel>
       </div>
     </main>
   );

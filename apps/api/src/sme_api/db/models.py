@@ -70,9 +70,7 @@ class Conversation(UUIDMixin, TimestampMixin, Base):
         String(30), default="agent", nullable=False, index=True
     )  # agent/paused_for_human/closed
     first_response_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    last_message_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), index=True
-    )
+    last_message_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
     opted_out: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     summary: Mapped[str | None] = mapped_column(Text)  # LLM-maintained rolling summary
 
@@ -98,9 +96,7 @@ class Message(UUIDMixin, TimestampMixin, Base):
 
     conversation: Mapped[Conversation] = relationship(back_populates="messages")
 
-    __table_args__ = (
-        Index("ix_messages_conv_created", "conversation_id", "created_at"),
-    )
+    __table_args__ = (Index("ix_messages_conv_created", "conversation_id", "created_at"),)
 
 
 class Lead(UUIDMixin, TimestampMixin, Base):
@@ -149,18 +145,14 @@ class ToolCallLog(UUIDMixin, TimestampMixin, Base):
     approved_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
     trace_id: Mapped[str] = mapped_column(Text, nullable=False)
 
-    __table_args__ = (
-        Index("ix_toolcalls_conv_created", "conversation_id", "created_at"),
-    )
+    __table_args__ = (Index("ix_toolcalls_conv_created", "conversation_id", "created_at"),)
 
 
 class Quote(UUIDMixin, TimestampMixin, Base):
     __tablename__ = "quotes"
 
     conversation_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("conversations.id"))
-    customer_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("customers.id"), index=True
-    )
+    customer_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("customers.id"), index=True)
     lead_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("leads.id"))
     line_items: Mapped[list] = mapped_column(JSONB, nullable=False)
     subtotal_aed: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
@@ -179,9 +171,7 @@ class Quote(UUIDMixin, TimestampMixin, Base):
 class FollowUp(UUIDMixin, TimestampMixin, Base):
     __tablename__ = "followups"
 
-    lead_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("leads.id"), nullable=False, index=True
-    )
+    lead_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("leads.id"), nullable=False, index=True)
     conversation_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("conversations.id"), nullable=False
     )
@@ -199,9 +189,7 @@ class FollowUp(UUIDMixin, TimestampMixin, Base):
 class EscalationEvent(UUIDMixin, TimestampMixin, Base):
     __tablename__ = "escalation_events"
 
-    conversation_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("conversations.id"), index=True
-    )
+    conversation_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("conversations.id"), index=True)
     reason_code: Mapped[str] = mapped_column(String(40), nullable=False)
     summary: Mapped[str] = mapped_column(Text, nullable=False)
     suggested_action: Mapped[str | None] = mapped_column(Text)
@@ -211,9 +199,7 @@ class EscalationEvent(UUIDMixin, TimestampMixin, Base):
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     resolution_notes: Mapped[str | None] = mapped_column(Text)
 
-    __table_args__ = (
-        Index("ix_escalations_status_urgency", "status", "urgency", "created_at"),
-    )
+    __table_args__ = (Index("ix_escalations_status_urgency", "status", "urgency", "created_at"),)
 
 
 class AuditLog(UUIDMixin, TimestampMixin, Base):

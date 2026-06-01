@@ -57,11 +57,59 @@ async function get<T>(path: string): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+export type ToolCall = {
+  id: string;
+  turn_id: string;
+  tool_name: string;
+  arguments: Record<string, unknown>;
+  output: Record<string, unknown> | null;
+  status: string;
+  error_message: string | null;
+  duration_ms: number | null;
+  requires_approval: boolean;
+  trace_id: string;
+  created_at: string;
+};
+
+export type Escalation = {
+  id: string;
+  conversation_id: string;
+  reason_code: string;
+  summary: string;
+  urgency: string;
+  status: string;
+  created_at: string;
+};
+
+async function post<T>(path: string, body: unknown): Promise<T> {
+  const res = await fetch(`/api${path}`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(`${path} -> ${res.status}`);
+  return res.json() as Promise<T>;
+}
+
+// WebSocket base — the Next /api rewrite only proxies HTTP, so connect to the
+// API origin directly. Override with NEXT_PUBLIC_WS_URL in other environments.
+export function wsBase(): string {
+  if (process.env.NEXT_PUBLIC_WS_URL) return process.env.NEXT_PUBLIC_WS_URL;
+  if (typeof window !== "undefined") {
+    return `ws://${window.location.hostname}:8000`;
+  }
+  return "ws://localhost:8000";
+}
+
 export const api = {
   metricsToday: () => get<TodayMetrics>("/v1/metrics/today"),
   conversations: (status?: string) =>
     get<Conversation[]>(`/v1/conversations${status ? `?status=${status}` : ""}`),
   conversation: (id: string) => get<ConversationDetail>(`/v1/conversations/${id}`),
+  createConversation: (customer_phone: string) =>
+    post<Conversation>("/v1/conversations", { customer_phone, channel: "web" }),
+  toolCalls: (id: string) => get<ToolCall[]>(`/v1/conversations/${id}/tool-calls`),
+  escalations: () => get<Escalation[]>("/v1/escalations?status=open"),
   leads: (params: { status?: string; temperature?: string } = {}) => {
     const q = new URLSearchParams();
     if (params.status) q.set("status", params.status);

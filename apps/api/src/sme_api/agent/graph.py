@@ -1,0 +1,265 @@
+"""The LangGraph agent state machine (PRD §5.1).
+
+Flow:
+    classify ─▶ (early exit) ─▶ finalize
+       └─▶ plan ─▶ guard ─▶ (escalate?) ─▶ escalate ─▶ finalize
+                          └─▶ tool_dispatch ─▶ (replan? / escalate? / done) ─▶ finalize
+
+State is explicit and persisted on every transition (tool writes land in the
+shared session), which is what makes the turn replayable from tool_call_logs.
+"""
+
+from __future__ import annotations
+
+import json
+import uuid
+
+from langgraph.graph import END, StateGraph
+from sme_schemas import AgentTurn
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from ..llm.base import LLMClient, LLMMessage
+from ..observability import span
+from ..tools.dispatch import dispatch
+from ..tools.registry import ToolContext, ToolRegistry
+from . import guards
+from .prompts import build_plan_system
+from .state import AgentState
+
+MAX_TOOL_CALLS_PER_TURN = 10  # PRD §5.3 rate limit
+HANDOFF_NOTICE = "Thanks — a member of our team will follow up with you shortly."
+
+
+class AgentGraph:
+    """Builds and runs the per-turn state machine. One instance per turn (it holds
+    the turn's DB session)."""
+
+    def __init__(self, session: AsyncSession, llm: LLMClient, registry: ToolRegistry):
+        self.session = session
+        self.llm = llm
+        self.registry = registry
+        self.app = self._build()
+
+    def _build(self):
+        g = StateGraph(AgentState)
+        g.add_node("classify", self.classify)
+        g.add_node("plan", self.plan)
+        g.add_node("guard", self.guard)
+        g.add_node("tool_dispatch", self.tool_dispatch)
+        g.add_node("escalate", self.escalate)
+        g.add_node("finalize", self.finalize)
+
+        g.set_entry_point("classify")
+        g.add_conditional_edges("classify", lambda s: "finalize" if s.get("early_exit") else "plan")
+        g.add_edge("plan", "guard")
+        g.add_conditional_edges(
+            "guard", lambda s: "escalate" if s.get("escalate") else "tool_dispatch"
+        )
+        g.add_conditional_edges("tool_dispatch", self._after_dispatch)
+        g.add_edge("escalate", "finalize")
+        g.add_edge("finalize", END)
+        return g.compile()
+
+    # ── nodes ──────────────────────────────────────────────────────────────
+
+    async def classify(self, state: AgentState) -> dict:
+        text = state["inbound_text"]
+        if guards.detect_opt_out(text):
+            return {
+                "early_exit": True,
+                "intent": "opt_out",
+                "opted_out": True,
+                "final_reply": "You've been unsubscribed. We won't message you again.",
+                "final_message_type": "system_notice",
+            }
+        if guards.detect_spam(text):
+            # Spam terminates early with no outbound reply.
+            return {"early_exit": True, "intent": "spam", "final_reply": None}
+        return {}
+
+    async def plan(self, state: AgentState) -> dict:
+        context = {
+            "conversation_id": state["conversation_id"],
+            "customer_id": state.get("customer_id"),
+            "customer_phone": state.get("customer_phone"),
+            "lead_exists": state.get("lead_exists", False),
+            "known": state.get("known", {}),
+        }
+        system = build_plan_system(context, self.registry.describe())
+        messages = [LLMMessage(role=m["role"], content=m["content"]) for m in state["history"]]
+
+        # Feed back prior schema errors on a retry so the model can correct them.
+        for err in state.get("schema_errors", []):
+            messages.append(
+                LLMMessage(role="user", content=f"[system] Previous tool call invalid: {err}")
+            )
+
+        turn = None
+        last_err = None
+        for _ in range(2):  # one retry on invalid structured output, then escalate
+            try:
+                with span("llm.plan", trace_id=state["trace_id"], provider=self.llm.name):
+                    turn, _usage = await self.llm.generate_structured(
+                        system=system, messages=messages, response_model=AgentTurn
+                    )
+                break
+            except Exception as e:  # noqa: BLE001
+                last_err = str(e)
+
+        if turn is None:
+            return {
+                "turn": None,
+                "escalate": True,
+                "escalation_reason": "repeated_tool_failure",
+                "guard_summary": f"Planner failed to produce a valid turn: {last_err}",
+            }
+
+        # The conversation id is authoritative from context, not the model.
+        turn.conversation_id = uuid.UUID(state["conversation_id"])
+        return {"turn": turn, "intent": turn.intent}
+
+    async def guard(self, state: AgentState) -> dict:
+        turn = state.get("turn")
+        if turn is None:
+            return {"escalate": True}
+        decision = guards.evaluate(turn, last_message=state["inbound_text"], registry=self.registry)
+        return {
+            "escalate": decision.escalate,
+            "escalation_reason": decision.reason,
+            "guard_summary": decision.summary,
+        }
+
+    async def tool_dispatch(self, state: AgentState) -> dict:
+        turn = state["turn"]
+        ctx = ToolContext(
+            session=self.session,
+            conversation_id=uuid.UUID(state["conversation_id"]),
+            customer_id=uuid.UUID(state["customer_id"]) if state.get("customer_id") else None,
+            lead_id=uuid.UUID(state["lead_id"]) if state.get("lead_id") else None,
+            turn_id=uuid.UUID(state["turn_id"]),
+            trace_id=state["trace_id"],
+        )
+
+        results = []
+        schema_errors = []
+        seen: set[str] = set()
+        failures = 0
+        new_lead_id = state.get("lead_id")
+
+        for call in turn.tool_calls[:MAX_TOOL_CALLS_PER_TURN]:
+            key = f"{call.tool_name}:{json.dumps(call.arguments, sort_keys=True, default=str)}"
+            if key in seen:  # loop detection (PRD §5.3): reject identical repeat
+                continue
+            seen.add(key)
+
+            res = await dispatch(self.registry, call.tool_name, call.arguments, ctx)
+            results.append(res)
+            if res.status == "schema_error":
+                schema_errors.append(f"{call.tool_name}: {res.error}")
+            elif res.status == "runtime_error":
+                failures += 1
+            elif res.ok and call.tool_name == "create_lead" and res.output:
+                new_lead_id = res.output["lead_id"]
+                ctx.lead_id = uuid.UUID(new_lead_id)
+
+        # A draft quote that came back pending_approval raises an approval task
+        # for the owner — but does NOT pause the conversation (the customer keeps
+        # their draft and the agent continues). This is the approval-queue entry.
+        for res in list(results):
+            if (
+                res.tool_name == "draft_quote"
+                and res.ok
+                and res.output
+                and res.output.get("requires_approval")
+            ):
+                qid = res.output.get("quote_id")
+                handoff = await dispatch(
+                    self.registry,
+                    "handoff_to_human",
+                    {
+                        "conversation_id": state["conversation_id"],
+                        "reason_code": "discount_exceeds_policy",
+                        "summary": (
+                            f"Quote {qid} needs approval "
+                            f"({res.output.get('approval_reason')}); total "
+                            f"AED {res.output.get('total_aed')}."
+                        ),
+                        "urgency": "normal",
+                    },
+                    ctx,
+                )
+                results.append(handoff)
+
+        out = {"tool_results": results, "lead_id": new_lead_id}
+
+        # Three failures, or persistent schema errors past the retry budget → escalate.
+        if failures >= 3:
+            out.update(escalate=True, escalation_reason="repeated_tool_failure")
+        elif schema_errors and state.get("retries", 0) < 1:
+            out.update(schema_errors=schema_errors, retries=state.get("retries", 0) + 1)
+        elif schema_errors:
+            out.update(escalate=True, escalation_reason="repeated_tool_failure")
+        return out
+
+    def _after_dispatch(self, state: AgentState) -> str:
+        if state.get("escalate"):
+            return "escalate"
+        if (
+            state.get("schema_errors")
+            and state.get("retries", 0) <= 1
+            and not _dispatched_clean(state)
+        ):
+            return "plan"
+        return "finalize"
+
+    async def escalate(self, state: AgentState) -> dict:
+        reason = state.get("escalation_reason") or "low_confidence"
+        summary = state.get("guard_summary") or (
+            f"Escalated ({reason}) on message: {state['inbound_text'][:200]}"
+        )
+        summary = summary if len(summary) >= 20 else (summary + " — needs human review.")
+        ctx = ToolContext(
+            session=self.session,
+            conversation_id=uuid.UUID(state["conversation_id"]),
+            customer_id=uuid.UUID(state["customer_id"]) if state.get("customer_id") else None,
+            lead_id=uuid.UUID(state["lead_id"]) if state.get("lead_id") else None,
+            turn_id=uuid.UUID(state["turn_id"]),
+            trace_id=state["trace_id"],
+        )
+        # Invoke handoff_to_human through the dispatcher so it is logged + traced.
+        handoff = await dispatch(
+            self.registry,
+            "handoff_to_human",
+            {
+                "conversation_id": state["conversation_id"],
+                "reason_code": reason,
+                "summary": summary,
+                "urgency": "high" if reason in ("complaint", "refund_request") else "normal",
+            },
+            ctx,
+        )
+        return {
+            "escalated": True,
+            "tool_results": [*state.get("tool_results", []), handoff],
+            "final_reply": HANDOFF_NOTICE,
+            "final_message_type": "system_notice",
+        }
+
+    async def finalize(self, state: AgentState) -> dict:
+        if state.get("final_reply") is not None or state.get("early_exit"):
+            return {}  # reply already set (escalation / opt-out / spam)
+        turn = state.get("turn")
+        reply = turn.customer_reply if turn else HANDOFF_NOTICE
+        # A drafted quote renders as a quote_card in the chat surface.
+        msg_type = "text"
+        for r in state.get("tool_results", []):
+            if r.tool_name == "draft_quote" and r.ok:
+                msg_type = "quote_card"
+        return {"final_reply": reply, "final_message_type": msg_type}
+
+    async def run(self, state: AgentState) -> AgentState:
+        return await self.app.ainvoke(state)
+
+
+def _dispatched_clean(state: AgentState) -> bool:
+    return not state.get("schema_errors")

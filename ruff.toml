@@ -1,0 +1,8 @@
+# Repo-wide lint config (applies to packages/* and any code without a nearer config).
+line-length = 100
+target-version = "py311"
+
+[lint]
+select = ["E", "F", "I", "UP", "B"]
+# Keep the explicit `timezone.utc` idiom from the PRD schemas.
+ignore = ["UP017"]

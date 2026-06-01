@@ -1,0 +1,36 @@
+# Local dev datastores for the SME AI Operations Agent.
+# `docker compose up -d` brings up Postgres (with pgvector) + Redis.
+# The API and web apps run on the host during development and talk to these.
+
+services:
+  db:
+    # pgvector image = Postgres 16 + the `vector` extension preinstalled,
+    # so the policy knowledge base (Sprint 5) needs no extra setup.
+    image: pgvector/pgvector:pg16
+    container_name: sme_db
+    environment:
+      POSTGRES_USER: sme
+      POSTGRES_PASSWORD: sme
+      POSTGRES_DB: sme
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sme -d sme"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: sme_redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - ./redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10

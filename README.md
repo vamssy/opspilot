@@ -1,0 +1,94 @@
+# SME AI Operations Agent
+
+A WhatsApp-native AI agent backed by a lightweight CRM for UAE SMEs (real-estate
+brokerages, clinics, tour operators). The agent qualifies inbound leads, persists
+structured records, retrieves answers from a policy/pricing knowledge base, drafts
+quotations, schedules follow-ups, and routes high-stakes actions (large discounts,
+refunds, contract sends) through a **human-in-the-loop approval queue**.
+
+This repository is a portfolio implementation built from
+[`sme-ai-ops-agent-prd.md`](./sme-ai-ops-agent-prd.md), scoped to the
+high-signal core: a **LangGraph agent loop**, **typed (Pydantic) tool-calling**,
+**human-in-the-loop**, **structured outputs**, an **evaluation framework**, and
+**replayable traces** — on lean local infra.
+
+## What makes this more than a chatbot
+
+- **Typed tool-calling.** Every side effect is a Pydantic-validated function call
+  ([`packages/schemas`](./packages/schemas)), not free-form text. Malformed calls
+  are rejected at the schema layer and fed back to the model.
+- **Human-in-the-loop by design.** Escalation is a deterministic guard, not a
+  prompt instruction — the LLM cannot override it.
+- **Structured outputs.** Each agent turn is a validated `AgentTurn` object.
+- **Provider-agnostic.** Runs on a **mock LLM with no API key** by default;
+  switch to Anthropic Claude via one env var.
+- **Observable & evaluable.** Every turn carries a trace id; tool calls are logged
+  for replay.
+
+## Architecture
+
+```
+apps/
+  api/        FastAPI backend: agent orchestrator + dashboard API (Python)
+  web/        Next.js + Tailwind: WhatsApp-style chat + operator dashboard
+packages/
+  schemas/    Shared Pydantic schemas — single source of truth for tool I/O
+```
+
+## Tech stack (portfolio-optimized)
+
+| Layer            | Choice                                             |
+| ---------------- | -------------------------------------------------- |
+| LLM              | Mock (default) / Anthropic Claude Sonnet (adapter) |
+| Orchestration    | LangGraph (Sprint 3)                               |
+| Backend          | FastAPI + Pydantic v2 + SQLAlchemy async           |
+| Database         | Postgres 16 + pgvector                             |
+| Cache / broker   | Redis 7                                            |
+| Frontend         | Next.js 14 + Tailwind                              |
+| Observability    | Langfuse-ready tracing abstraction (no-op default) |
+
+## Quickstart
+
+Prereqs: Python 3.11+, Node 18+, Docker.
+
+```bash
+cp .env.example .env        # defaults work out of the box (LLM_PROVIDER=mock)
+make setup                  # create .venv, install schemas + api (editable)
+make up                     # start Postgres + Redis
+make api                    # FastAPI on http://localhost:8000
+make web                    # Next.js on http://localhost:3000  (separate terminal)
+```
+
+Verify:
+
+```bash
+curl localhost:8000/health
+curl localhost:8000/api/v1/llm/ping     # hello-world LLM call via the mock provider
+make test                                # pytest (schema validators + endpoints)
+```
+
+Open <http://localhost:3000> for the landing page and `/chat` for the
+WhatsApp-style placeholder.
+
+### Using a real model
+
+Set in `.env`:
+
+```
+LLM_PROVIDER=anthropic
+ANTHROPIC_API_KEY=sk-ant-...
+```
+
+and install the extra: `pip install -e "./apps/api[anthropic]"`.
+
+## Roadmap
+
+Built sprint-by-sprint (see PRD §12):
+
+1. **Foundations** — monorepo, docker datastores, FastAPI + schemas + LLM adapter ✅
+2. Data model & CRM (8 tables, repository layer, dashboard list)
+3. Agent loop & tool-calling (LangGraph, 6 tools, WebSocket chat)
+4. Quotes, follow-ups, escalation queue
+5. Knowledge base & policy lookup (pgvector RAG)
+6. Evaluation & hardening (eval set, Promptfoo CI, metrics)
+7. Polish, demo, deploy

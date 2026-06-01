@@ -55,6 +55,8 @@ Prereqs: Python 3.11+, Node 18+, Docker.
 cp .env.example .env        # defaults work out of the box (LLM_PROVIDER=mock)
 make setup                  # create .venv, install schemas + api (editable)
 make up                     # start Postgres + Redis
+make migrate                # apply DB migrations (creates the 10 CRM tables)
+make seed                   # load demo data (10 customers, 20 conversations, leads…)
 make api                    # FastAPI on http://localhost:8000
 make web                    # Next.js on http://localhost:3000  (separate terminal)
 ```
@@ -86,7 +88,8 @@ and install the extra: `pip install -e "./apps/api[anthropic]"`.
 Built sprint-by-sprint (see PRD §12):
 
 1. **Foundations** — monorepo, docker datastores, FastAPI + schemas + LLM adapter ✅
-2. Data model & CRM (8 tables, repository layer, dashboard list)
+2. **Data model & CRM** — 10 tables + Alembic, async repository layer, CRUD endpoints,
+   audit log + soft delete + idempotent upsert, seed script, operator dashboard ✅
 3. Agent loop & tool-calling (LangGraph, 6 tools, WebSocket chat)
 4. Quotes, follow-ups, escalation queue
 5. Knowledge base & policy lookup (pgvector RAG)

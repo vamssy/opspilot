@@ -6,7 +6,7 @@ VENV := .venv
 PY := $(VENV)/bin/python
 PIP := $(VENV)/bin/pip
 
-.PHONY: help setup install api web test lint up down fmt clean
+.PHONY: help setup install api web test lint up down fmt clean migrate revision seed
 
 help:
 	@echo "make setup    - create venv + install api & schemas (editable)"
@@ -14,6 +14,9 @@ help:
 	@echo "make down      - stop datastores"
 	@echo "make api       - run FastAPI dev server on :8000"
 	@echo "make web       - run Next.js dev server on :3000"
+	@echo "make migrate   - apply DB migrations (alembic upgrade head)"
+	@echo "make revision  - autogenerate a migration (M=\"message\")"
+	@echo "make seed      - load demo data into the CRM"
 	@echo "make test      - run pytest"
 	@echo "make lint      - ruff check"
 	@echo "make fmt       - ruff format"
@@ -37,6 +40,15 @@ api:
 
 web:
 	cd apps/web && npm install && npm run dev
+
+migrate:
+	$(VENV)/bin/alembic -c apps/api/alembic.ini upgrade head
+
+revision:
+	$(VENV)/bin/alembic -c apps/api/alembic.ini revision --autogenerate -m "$(M)"
+
+seed:
+	PYTHONPATH=apps/api/src $(VENV)/bin/python apps/api/scripts/seed.py
 
 test:
 	$(VENV)/bin/pytest apps/api -q

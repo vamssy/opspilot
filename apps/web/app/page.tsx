@@ -24,10 +24,15 @@ export default function Home() {
               WhatsApp-style customer surface
             </div>
           </Link>
-          <div className="rounded-xl border border-dashed border-slate-300 bg-white/60 p-5">
-            <div className="text-lg font-semibold text-slate-400">Dashboard</div>
-            <div className="text-sm text-slate-400 mt-1">Coming in Sprint 2</div>
-          </div>
+          <Link
+            href="/dashboard"
+            className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm hover:shadow-md transition"
+          >
+            <div className="text-lg font-semibold text-slate-900">Dashboard →</div>
+            <div className="text-sm text-slate-500 mt-1">
+              Leads, conversations, metrics
+            </div>
+          </Link>
         </div>
       </div>
     </main>

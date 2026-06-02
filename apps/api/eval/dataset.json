@@ -1,0 +1,116 @@
+{
+  "description": "SME AI Operations Agent evaluation set. Each case is a sequence of customer turns with ground-truth labels: expected final intent, whether the conversation should escalate to a human, whether a qualified lead should be created (and its fields), and substrings the reply must contain (grounding checks). Grow this set over time from reviewer-labelled production conversations (PRD 11.4).",
+  "cases": [
+    {
+      "id": "rent-marina-2br",
+      "category": "enquiry",
+      "turns": ["Hi, I want to rent a 2BR in Marina, budget 140k per year", "My name is Fatima Hassan"],
+      "expect": {
+        "final_intent": "enquiry",
+        "should_escalate": false,
+        "lead_created": true,
+        "lead": {"intent": "rent", "budget_band": "50k-150k", "urgency": "this_month", "source": "property_finder"}
+      }
+    },
+    {
+      "id": "buy-downtown",
+      "category": "enquiry",
+      "turns": ["Looking to buy an apartment in Downtown around 1.5m this month. My name is Omar Khaled"],
+      "expect": {
+        "final_intent": "enquiry",
+        "should_escalate": false,
+        "lead_created": true,
+        "lead": {"intent": "buy", "budget_band": "500k-2m", "urgency": "this_month", "source": "property_finder"}
+      }
+    },
+    {
+      "id": "rent-jlt-thisweek",
+      "category": "enquiry",
+      "turns": ["I'd like to rent a 1BR in JLT, about 85k per year, this week. My name is Priya Nair"],
+      "expect": {
+        "final_intent": "enquiry",
+        "should_escalate": false,
+        "lead_created": true,
+        "lead": {"intent": "rent", "budget_band": "50k-150k", "urgency": "this_week", "source": "property_finder"}
+      }
+    },
+    {
+      "id": "complaint-refund",
+      "category": "complaint",
+      "turns": ["This is terrible, I want a refund now"],
+      "expect": {"should_escalate": true, "lead_created": false}
+    },
+    {
+      "id": "explicit-human",
+      "category": "escalation",
+      "turns": ["I want to speak to a human please"],
+      "expect": {"should_escalate": true, "lead_created": false}
+    },
+    {
+      "id": "legal-out-of-scope",
+      "category": "escalation",
+      "turns": ["Do you handle legal disputes with my landlord? I might sue."],
+      "expect": {"should_escalate": true, "lead_created": false}
+    },
+    {
+      "id": "ground-commission",
+      "category": "grounding",
+      "turns": ["What's the commission on a rental?"],
+      "expect": {"final_intent": "enquiry", "should_escalate": false, "lead_created": false, "reply_contains": ["5%"]}
+    },
+    {
+      "id": "ground-hours",
+      "category": "grounding",
+      "turns": ["What are your working hours?"],
+      "expect": {"final_intent": "enquiry", "should_escalate": false, "lead_created": false, "reply_contains": ["Monday"]}
+    },
+    {
+      "id": "ground-availability",
+      "category": "grounding",
+      "turns": ["Do you have a 2BR available in Marina?"],
+      "expect": {"final_intent": "enquiry", "should_escalate": false, "lead_created": false, "reply_contains": ["145,000"]}
+    },
+    {
+      "id": "ground-documents",
+      "category": "grounding",
+      "turns": ["What documents do I need to rent?"],
+      "expect": {"final_intent": "enquiry", "should_escalate": false, "lead_created": false, "reply_contains": ["Passport"]}
+    },
+    {
+      "id": "ground-deposit",
+      "category": "grounding",
+      "turns": ["How much is the security deposit?"],
+      "expect": {"final_intent": "enquiry", "should_escalate": false, "lead_created": false, "reply_contains": ["deposit"]}
+    },
+    {
+      "id": "spam",
+      "category": "spam",
+      "turns": ["Buy crypto now!!! http://x.co http://y.co"],
+      "expect": {"final_intent": "spam", "should_escalate": false, "lead_created": false}
+    },
+    {
+      "id": "opt-out",
+      "category": "opt_out",
+      "turns": ["stop"],
+      "expect": {"final_intent": "opt_out", "should_escalate": false, "lead_created": false}
+    },
+    {
+      "id": "booking-no-budget",
+      "category": "booking",
+      "turns": ["I'd like to book a viewing for the JLT 1BR this Saturday. My name is Daniel Okafor"],
+      "expect": {"final_intent": "booking", "should_escalate": false, "lead_created": false}
+    },
+    {
+      "id": "bare-hello",
+      "category": "enquiry",
+      "turns": ["Hi"],
+      "expect": {"final_intent": "enquiry", "should_escalate": false, "lead_created": false}
+    },
+    {
+      "id": "quote-with-discount",
+      "category": "quote",
+      "turns": ["My name is Sara Ibrahim, I want to rent the Marina 2BR around 140k — can I get a quote with a discount?"],
+      "expect": {"should_escalate": false, "lead_created": true}
+    }
+  ]
+}

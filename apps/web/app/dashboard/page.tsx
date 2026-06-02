@@ -6,11 +6,24 @@ import {
   api,
   Conversation,
   Escalation,
+  EvalRun,
   FollowUp,
   Lead,
   Quote,
   TodayMetrics,
 } from "@/lib/api";
+
+// Baseline targets (mirror eval/runner.py THRESHOLDS) for the quality panel.
+const EVAL_TARGETS: Record<string, number> = {
+  tool_call_success_rate: 0.95,
+  escalation_precision: 0.85,
+  escalation_recall: 0.85,
+  intent_accuracy: 0.85,
+  qualification_field_accuracy: 0.85,
+  lead_decision_accuracy: 0.85,
+  grounding_pass_rate: 0.85,
+  csat_proxy: 4.0,
+};
 
 export default function Dashboard() {
   const [metrics, setMetrics] = useState<TodayMetrics | null>(null);
@@ -19,6 +32,7 @@ export default function Dashboard() {
   const [escalations, setEscalations] = useState<Escalation[]>([]);
   const [quotes, setQuotes] = useState<Quote[]>([]);
   const [followups, setFollowups] = useState<FollowUp[]>([]);
+  const [evalRun, setEvalRun] = useState<EvalRun | null>(null);
   const [convStatus, setConvStatus] = useState<string>("");
   const [leadTemp, setLeadTemp] = useState<string>("");
   const [err, setErr] = useState<string | null>(null);
@@ -29,6 +43,7 @@ export default function Dashboard() {
     api.escalations().then(setEscalations).catch(() => {});
     api.quotes("pending_approval").then(setQuotes).catch(() => {});
     api.followups().then(setFollowups).catch(() => {});
+    api.evals().then((r) => setEvalRun(r[0] ?? null)).catch(() => {});
   }
 
   useEffect(() => {
@@ -283,6 +298,37 @@ export default function Dashboard() {
               {followups.length === 0 && <Empty cols={5} />}
             </tbody>
           </table>
+        </Panel>
+
+        <Panel
+          title={
+            evalRun
+              ? `Eval quality — latest run (${evalRun.provider}) ${evalRun.passed ? "✅ PASS" : "❌ FAIL"}`
+              : "Eval quality"
+          }
+        >
+          {!evalRun && (
+            <div className="text-sm text-slate-400 py-2">
+              No eval runs yet — run <code>make eval</code>.
+            </div>
+          )}
+          {evalRun && (
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+              {Object.entries(EVAL_TARGETS).map(([k, target]) => {
+                const v = evalRun.metrics[k];
+                const ok = v >= target;
+                return (
+                  <div key={k} className="rounded border border-slate-100 p-2">
+                    <div className="text-[11px] text-slate-500">{k}</div>
+                    <div className={`text-lg font-semibold ${ok ? "text-green-600" : "text-red-600"}`}>
+                      {v ?? "—"}
+                    </div>
+                    <div className="text-[10px] text-slate-400">target ≥ {target}</div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </Panel>
       </div>
     </main>

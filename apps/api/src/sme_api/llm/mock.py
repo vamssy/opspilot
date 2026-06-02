@@ -67,15 +67,28 @@ def _approx_tokens(text: str) -> int:
     return max(1, len(text) // 4)
 
 
-def _grounded_reply(kb: list[dict]) -> str:
-    """Answer from the top KB snippet — trimmed to the first couple of sentences
-    so the reply stays chat-sized. Prices/policies come verbatim from the KB."""
+def _grounded_reply(kb: list[dict], query: str) -> str:
+    """Answer from the top KB snippet by picking the sentence(s) most relevant to
+    the question (term overlap) plus the following sentence, so a Q&A pair stays
+    together. Prices/policies come verbatim from the KB — never invented."""
     text = kb[0]["text"].replace("\n\n", " ").strip()
-    sentences = text.split(". ")
-    answer = ". ".join(sentences[:2]).strip()
-    if not answer.endswith("."):
-        answer += "."
-    return answer
+    sentences = [s.strip() for s in re.split(r"(?<=[.?!])\s+", text) if s.strip()]
+    if not sentences:
+        return text
+    q_tokens = set(_TOKEN_RE.findall(query.lower())) - _STOPWORDS
+
+    def overlap(s: str) -> int:
+        return len((set(_TOKEN_RE.findall(s.lower())) - _STOPWORDS) & q_tokens)
+
+    best = max(range(len(sentences)), key=lambda i: overlap(sentences[i]))
+    return " ".join(sentences[best : best + 2]).strip()
+
+
+_TOKEN_RE = re.compile(r"[a-z0-9%,]+")
+_STOPWORDS = {
+    "i", "a", "an", "the", "to", "do", "of", "for", "and", "you", "is", "are",
+    "in", "on", "my", "me", "be", "how", "much", "with", "can", "need", "want",
+}
 
 
 def _extract_area(text: str) -> str | None:
@@ -247,9 +260,14 @@ class MockLLMClient(LLMClient):
                 "what is", "what's", "do you", "can i", "how do",
             )
         )
-        wants_quote = any(w in low for w in ("quote", "price", "cost", "how much"))
+        # A quote needs a specific unit we have a price for; otherwise a
+        # "how much / price" question is a general pricing/policy question → ground it.
+        wants_quote = (
+            any(w in low for w in ("quote", "price", "cost", "how much"))
+            and area in _PRICE_BY_AREA
+        )
         if info_q and not wants_quote and kb:
-            return self._turn(top_intent, 0.85, tool_calls, _grounded_reply(kb), qual)
+            return self._turn(top_intent, 0.85, tool_calls, _grounded_reply(kb, last), qual)
 
         # Pricing/quote request.
         if wants_quote and area in _PRICE_BY_AREA and customer_id:

@@ -53,6 +53,9 @@ seed:
 seed-kb:
 	PYTHONPATH=apps/api/src $(VENV)/bin/python apps/api/scripts/seed_kb.py
 
+eval:
+	PYTHONPATH=apps/api/src $(VENV)/bin/python apps/api/scripts/run_eval.py
+
 test:
 	$(VENV)/bin/pytest apps/api -q
 

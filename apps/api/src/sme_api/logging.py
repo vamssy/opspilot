@@ -8,8 +8,19 @@ from __future__ import annotations
 
 import logging
 import sys
+from typing import Any
 
 import structlog
+
+from .util import mask_pii
+
+
+def _pii_masking_processor(_logger: Any, _method: str, event_dict: dict) -> dict:
+    """Mask phone/email in all string log values (PRD §6.3)."""
+    for k, v in event_dict.items():
+        if isinstance(v, str):
+            event_dict[k] = mask_pii(v)
+    return event_dict
 
 
 def configure_logging(level: str = "INFO") -> None:
@@ -22,6 +33,7 @@ def configure_logging(level: str = "INFO") -> None:
             structlog.processors.TimeStamper(fmt="iso"),
             structlog.processors.StackInfoRenderer(),
             structlog.processors.format_exc_info,
+            _pii_masking_processor,
             structlog.processors.JSONRenderer(),
         ],
         wrapper_class=structlog.make_filtering_bound_logger(logging.getLevelName(level.upper())),

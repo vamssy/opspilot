@@ -67,7 +67,8 @@ Verify:
 ```bash
 curl localhost:8000/health
 curl localhost:8000/api/v1/llm/ping     # hello-world LLM call via the mock provider
-make test                                # pytest (schema validators + endpoints)
+make test                                # pytest (40 tests)
+make eval                                # run the evaluation set + metrics gate
 ```
 
 Open <http://localhost:3000> for the landing page and `/chat` for the
@@ -112,5 +113,8 @@ Built sprint-by-sprint (see PRD §12):
 5. **Knowledge base & policy lookup** — pgvector RAG, swappable embeddings (zero-dep
    hashing default / fastembed), seeded policy+pricing KB, grounding node so answers
    cite the KB and never invent prices ✅
-6. Evaluation & hardening (eval set, Promptfoo CI, metrics)
-7. Polish, demo, deploy
+6. **Evaluation & hardening** — checked-in eval set with ground-truth labels; eval
+   runner scoring tool-call success, escalation precision/recall, intent &
+   qualification accuracy, grounding, CSAT proxy; results stored + charted on the
+   dashboard; PII masking in logs; GitHub Actions CI gate (`make eval`) ✅
+7. Polish, demo, deploy (Railway + Vercel + Neon)

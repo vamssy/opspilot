@@ -163,6 +163,17 @@ class EscalationRead(_ORM):
 # ── Metrics ───────────────────────────────────────────────────────────────────
 
 
+class EvalRunRead(_ORM):
+    id: UUID
+    provider: str
+    model: str | None
+    num_cases: int
+    metrics: dict
+    passed: bool
+    git_sha: str | None
+    created_at: datetime
+
+
 class TodayMetrics(BaseModel):
     leads_created: int
     hot_leads: int

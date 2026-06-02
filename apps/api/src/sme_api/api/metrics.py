@@ -9,8 +9,8 @@ from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..db.base import get_session
-from ..db.models import Conversation, EscalationEvent, Lead, Quote, ToolCallLog
-from .dto import TodayMetrics
+from ..db.models import Conversation, EscalationEvent, EvalRun, Lead, Quote, ToolCallLog
+from .dto import EvalRunRead, TodayMetrics
 
 router = APIRouter(prefix="/api/v1/metrics", tags=["metrics"])
 
@@ -89,3 +89,14 @@ async def metrics_today(session: AsyncSession = Depends(get_session)) -> TodayMe
         tool_call_success_rate_24h=(round(success_rate, 3) if success_rate is not None else None),
         conversations_total=conversations_total or 0,
     )
+
+
+@router.get("/evals", response_model=list[EvalRunRead])
+async def eval_runs(
+    limit: int = 10, session: AsyncSession = Depends(get_session)
+) -> list[EvalRunRead]:
+    """Recent evaluation runs for the dashboard quality trend (FR-DASH-5)."""
+    res = await session.execute(
+        select(EvalRun).order_by(EvalRun.created_at.desc()).limit(limit)
+    )
+    return [EvalRunRead.model_validate(r) for r in res.scalars().all()]

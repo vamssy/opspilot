@@ -221,6 +221,31 @@ class KbChunk(UUIDMixin, TimestampMixin, Base):
     embedding: Mapped[list[float]] = mapped_column(Vector(KB_EMBEDDING_DIM), nullable=False)
     extra: Mapped[dict | None] = mapped_column("metadata", JSONB)
 
+    # HNSW index for fast cosine search. Declared here so metadata matches the DB
+    # (otherwise Alembic autogenerate keeps trying to drop it).
+    __table_args__ = (
+        Index(
+            "ix_kb_chunks_embedding",
+            "embedding",
+            postgresql_using="hnsw",
+            postgresql_ops={"embedding": "vector_cosine_ops"},
+        ),
+    )
+
+
+class EvalRun(UUIDMixin, TimestampMixin, Base):
+    """A persisted evaluation run (PRD §11, FR-DASH-5) — metrics over the eval set
+    for a given prompt/model, so the dashboard can chart quality over time."""
+
+    __tablename__ = "eval_runs"
+
+    provider: Mapped[str] = mapped_column(String(30), nullable=False)
+    model: Mapped[str | None] = mapped_column(String(80))
+    num_cases: Mapped[int] = mapped_column(Integer, nullable=False)
+    metrics: Mapped[dict] = mapped_column(JSONB, nullable=False)
+    passed: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    git_sha: Mapped[str | None] = mapped_column(String(40))
+
 
 class AuditLog(UUIDMixin, TimestampMixin, Base):
     """Append-only audit trail (PRD FR-CRM-4): every write to Lead/Quote/Customer

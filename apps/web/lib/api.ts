@@ -106,6 +106,16 @@ export type FollowUp = {
   status: string;
 };
 
+export type EvalRun = {
+  id: string;
+  provider: string;
+  model: string | null;
+  num_cases: number;
+  metrics: Record<string, number>;
+  passed: boolean;
+  created_at: string;
+};
+
 async function post<T>(path: string, body: unknown): Promise<T> {
   const res = await fetch(`/api${path}`, {
     method: "POST",
@@ -145,6 +155,7 @@ export const api = {
   quotePdfUrl: (id: string) => `/api/v1/quotes/${id}/pdf`,
   followups: () => get<FollowUp[]>("/v1/followups?status=scheduled"),
   cancelFollowup: (id: string) => post<FollowUp>(`/v1/followups/${id}/cancel`, {}),
+  evals: () => get<EvalRun[]>("/v1/metrics/evals?limit=1"),
   leads: (params: { status?: string; temperature?: string } = {}) => {
     const q = new URLSearchParams();
     if (params.status) q.set("status", params.status);

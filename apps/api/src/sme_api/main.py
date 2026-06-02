@@ -33,6 +33,14 @@ from .services.scheduler import followup_loop
 @contextlib.asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     log = get_logger("app")
+    if get_settings().seed_on_start:
+        from .services.seeding import seed_if_empty
+
+        try:
+            if await seed_if_empty():
+                log.info("seed.on_start.done")
+        except Exception as e:  # noqa: BLE001 - seeding must not block startup
+            log.error("seed.on_start.failed", error=str(e))
     task = asyncio.create_task(followup_loop(interval_seconds=30))
     log.info("scheduler.started")
     try:
@@ -55,10 +63,10 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
 
-    # Local dev only: the Next.js dev server runs on :3000.
+    # Allowed origins come from settings (localhost in dev, the Vercel URL in prod).
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["http://localhost:3000"],
+        allow_origins=settings.cors_origin_list,
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from sqlalchemy import DateTime, func
 from sqlalchemy.dialects.postgresql import UUID as PGUUID
@@ -15,6 +16,26 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from ..config import get_settings
+
+_LOCAL_HOSTS = {"localhost", "127.0.0.1", "db", ""}
+
+
+def prepare_async_dsn(url: str) -> tuple[str, dict]:
+    """Normalise a Postgres URL for asyncpg.
+
+    Managed providers (Neon, Supabase) hand out libpq-style URLs with
+    `?sslmode=require&channel_binding=require`, which asyncpg does not understand.
+    We strip those params and enable TLS via connect_args for any non-local host.
+    Returns (clean_url, connect_args)."""
+    parts = urlsplit(url)
+    q = dict(parse_qsl(parts.query))
+    sslmode = q.pop("sslmode", None)
+    q.pop("channel_binding", None)
+    clean = urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(q), parts.fragment))
+
+    host = parts.hostname or ""
+    needs_ssl = sslmode in ("require", "verify-ca", "verify-full") or host not in _LOCAL_HOSTS
+    return clean, ({"ssl": True} if needs_ssl else {})
 
 
 class Base(DeclarativeBase):
@@ -48,7 +69,8 @@ _sessionmaker: async_sessionmaker[AsyncSession] | None = None
 def get_engine():
     global _engine
     if _engine is None:
-        _engine = create_async_engine(get_settings().database_url, pool_pre_ping=True)
+        dsn, connect_args = prepare_async_dsn(get_settings().database_url)
+        _engine = create_async_engine(dsn, pool_pre_ping=True, connect_args=connect_args)
     return _engine
 
 

@@ -14,11 +14,14 @@ import structlog
 
 from .util import mask_pii
 
+# Structural log keys that never carry customer PII (and shouldn't be rewritten).
+_SKIP_MASK_KEYS = {"timestamp", "level", "logger", "func_name", "lineno"}
+
 
 def _pii_masking_processor(_logger: Any, _method: str, event_dict: dict) -> dict:
-    """Mask phone/email in all string log values (PRD §6.3)."""
+    """Mask phone/email in string log values (PRD §6.3)."""
     for k, v in event_dict.items():
-        if isinstance(v, str):
+        if k not in _SKIP_MASK_KEYS and isinstance(v, str):
             event_dict[k] = mask_pii(v)
     return event_dict
 

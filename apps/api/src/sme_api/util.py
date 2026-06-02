@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import re
 
-_PHONE_RE = re.compile(r"\+?\d[\d\s\-]{6,}\d")
+# A phone is either an international number (leading +) or a 9–15 digit run.
+# This deliberately does NOT match dashed dates like 2026-06-02 (≤4 contiguous digits).
+_PHONE_RE = re.compile(r"\+\d[\d\s\-]{6,}\d|\b\d{9,15}\b")
 _EMAIL_RE = re.compile(r"([\w.+-])[\w.+-]*@([\w-]+\.[\w.-]+)")
 
 

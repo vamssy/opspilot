@@ -97,6 +97,11 @@ LLM_PROVIDER=anthropic ANTHROPIC_API_KEY=sk-ant-...  # claude-sonnet-4-6
 
 Restart the API after changing `.env`. `.env` is gitignored — keys never reach the repo.
 
+## Deployment
+
+Live demo stack: **Neon** (Postgres+pgvector) · **Railway** (backend) · **Vercel**
+(frontend), running on the mock LLM. Step-by-step guide: [`DEPLOY.md`](./DEPLOY.md).
+
 ## Roadmap
 
 Built sprint-by-sprint (see PRD §12):

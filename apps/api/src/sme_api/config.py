@@ -23,6 +23,15 @@ class Settings(BaseSettings):
     # App
     app_env: Literal["local", "staging", "prod"] = "local"
     log_level: str = "INFO"
+    # Comma-separated allowed origins for the dashboard/chat frontend (CORS).
+    # In prod set this to your Vercel URL, e.g. https://sme-agent.vercel.app
+    cors_origins: str = "http://localhost:3000"
+    # Seed demo data + KB on startup if the DB is empty (handy for a fresh deploy).
+    seed_on_start: bool = False
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
 
     # LLM provider selection. "mock" needs no API key and runs the whole system
     # end-to-end — the default so the project is runnable out of the box.

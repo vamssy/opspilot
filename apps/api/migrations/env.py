@@ -12,13 +12,16 @@ from sqlalchemy.pool import NullPool
 # Import models so their tables register on Base.metadata for autogenerate.
 import sme_api.db.models  # noqa: F401
 from sme_api.config import get_settings
-from sme_api.db.base import Base
+from sme_api.db.base import Base, prepare_async_dsn
 
 config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-config.set_main_option("sqlalchemy.url", get_settings().database_url)
+# Normalise the DSN for asyncpg (strips sslmode/channel_binding, enables TLS for
+# managed hosts like Neon). connect_args are passed when the engine is built.
+_DSN, _CONNECT_ARGS = prepare_async_dsn(get_settings().database_url)
+config.set_main_option("sqlalchemy.url", _DSN)
 target_metadata = Base.metadata
 
 
@@ -37,6 +40,7 @@ async def run_async_migrations() -> None:
         config.get_section(config.config_ini_section, {}),
         prefix="sqlalchemy.",
         poolclass=NullPool,
+        connect_args=_CONNECT_ARGS,
     )
     async with connectable.connect() as connection:
         await connection.run_sync(do_run_migrations)

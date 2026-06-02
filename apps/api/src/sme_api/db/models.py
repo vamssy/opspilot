@@ -15,6 +15,7 @@ import uuid
 from datetime import date, datetime
 from decimal import Decimal
 
+from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     Boolean,
     Date,
@@ -31,6 +32,9 @@ from sqlalchemy.dialects.postgresql import UUID as PGUUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .base import Base, TimestampMixin, UUIDMixin
+
+# Embedding dimension for the KB (must match Settings.embedding_dim).
+KB_EMBEDDING_DIM = 384
 
 
 class User(UUIDMixin, TimestampMixin, Base):
@@ -200,6 +204,22 @@ class EscalationEvent(UUIDMixin, TimestampMixin, Base):
     resolution_notes: Mapped[str | None] = mapped_column(Text)
 
     __table_args__ = (Index("ix_escalations_status_urgency", "status", "urgency", "created_at"),)
+
+
+class KbChunk(UUIDMixin, TimestampMixin, Base):
+    """A chunk of the policy/pricing knowledge base with its embedding (PRD §6.4,
+    §5.5.5). Retrieval grounds the agent's answers so it never invents prices."""
+
+    __tablename__ = "kb_chunks"
+
+    namespace: Mapped[str] = mapped_column(
+        String(20), nullable=False, index=True
+    )  # pricing/policy/faq/inventory
+    source: Mapped[str] = mapped_column(Text, nullable=False)
+    chunk_index: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    text: Mapped[str] = mapped_column(Text, nullable=False)
+    embedding: Mapped[list[float]] = mapped_column(Vector(KB_EMBEDDING_DIM), nullable=False)
+    extra: Mapped[dict | None] = mapped_column("metadata", JSONB)
 
 
 class AuditLog(UUIDMixin, TimestampMixin, Base):

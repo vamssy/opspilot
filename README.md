@@ -55,8 +55,9 @@ Prereqs: Python 3.11+, Node 18+, Docker.
 cp .env.example .env        # defaults work out of the box (LLM_PROVIDER=mock)
 make setup                  # create .venv, install schemas + api (editable)
 make up                     # start Postgres + Redis
-make migrate                # apply DB migrations (creates the 10 CRM tables)
+make migrate                # apply DB migrations (CRM tables + pgvector KB)
 make seed                   # load demo data (10 customers, 20 conversations, leads…)
+make seed-kb                # ingest the policy/pricing knowledge base (RAG)
 make api                    # FastAPI on http://localhost:8000
 make web                    # Next.js on http://localhost:3000  (separate terminal)
 ```
@@ -108,6 +109,8 @@ Built sprint-by-sprint (see PRD §12):
 4. **Quotes, follow-ups, escalation** — quote approve→send→delivered-card flow with
    PDF (VAT) rendering, in-process follow-up scheduler (DND + supersede-on-reply),
    escalation acknowledge/resolve→return-to-agent, dashboard approval UI ✅
-5. Knowledge base & policy lookup (pgvector RAG)
+5. **Knowledge base & policy lookup** — pgvector RAG, swappable embeddings (zero-dep
+   hashing default / fastembed), seeded policy+pricing KB, grounding node so answers
+   cite the KB and never invent prices ✅
 6. Evaluation & hardening (eval set, Promptfoo CI, metrics)
 7. Polish, demo, deploy

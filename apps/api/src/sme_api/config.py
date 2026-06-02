@@ -41,6 +41,13 @@ class Settings(BaseSettings):
     llm_base_url: str = ""
     llm_model: str = ""
 
+    # Embeddings for the policy/pricing knowledge base (Sprint 5 RAG).
+    #   hash      — deterministic, zero-dependency, deploy-light (default)
+    #   fastembed — real ONNX semantic embeddings (pip install -e '.[fastembed]')
+    embedding_provider: Literal["hash", "fastembed"] = "hash"
+    embedding_dim: int = 384  # fixed so the pgvector column is provider-stable
+    embedding_model: str = "BAAI/bge-small-en-v1.5"  # fastembed only (also 384-dim)
+
     # Datastores
     database_url: str = "postgresql+asyncpg://sme:sme@localhost:5432/sme"
     redis_url: str = "redis://localhost:6379/0"

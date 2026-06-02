@@ -19,8 +19,10 @@ from langgraph.graph import END, StateGraph
 from sme_schemas import AgentTurn, ProposedTurn
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ..embeddings import get_embedder
 from ..llm.base import LLMClient, LLMMessage
 from ..observability import span
+from ..repositories import kb as kb_repo
 from ..tools.dispatch import dispatch
 from ..tools.registry import ToolContext, ToolRegistry
 from . import guards
@@ -44,6 +46,7 @@ class AgentGraph:
     def _build(self):
         g = StateGraph(AgentState)
         g.add_node("classify", self.classify)
+        g.add_node("retrieve", self.retrieve)
         g.add_node("plan", self.plan)
         g.add_node("guard", self.guard)
         g.add_node("tool_dispatch", self.tool_dispatch)
@@ -51,7 +54,10 @@ class AgentGraph:
         g.add_node("finalize", self.finalize)
 
         g.set_entry_point("classify")
-        g.add_conditional_edges("classify", lambda s: "finalize" if s.get("early_exit") else "plan")
+        g.add_conditional_edges(
+            "classify", lambda s: "finalize" if s.get("early_exit") else "retrieve"
+        )
+        g.add_edge("retrieve", "plan")
         g.add_edge("plan", "guard")
         g.add_conditional_edges(
             "guard", lambda s: "escalate" if s.get("escalate") else "tool_dispatch"
@@ -78,6 +84,23 @@ class AgentGraph:
             return {"early_exit": True, "intent": "spam", "final_reply": None}
         return {}
 
+    async def retrieve(self, state: AgentState) -> dict:
+        """Ground the turn: pull the most relevant KB snippets for the inbound
+        message so the planner answers pricing/policy from facts, not guesses."""
+        try:
+            with span("kb.retrieve", trace_id=state["trace_id"]):
+                vec = get_embedder().embed_one(state["inbound_text"])
+                hits = await kb_repo.search(self.session, embedding=vec, top_k=4)
+        except Exception:  # noqa: BLE001 - retrieval failure must not break the turn
+            return {"kb_chunks": []}
+        # Keep only reasonably-relevant snippets.
+        chunks = [
+            {"text": c.text, "source": c.source, "score": round(score, 3)}
+            for c, score in hits
+            if score > 0.15
+        ]
+        return {"kb_chunks": chunks}
+
     async def plan(self, state: AgentState) -> dict:
         context = {
             "conversation_id": state["conversation_id"],
@@ -85,6 +108,7 @@ class AgentGraph:
             "customer_phone": state.get("customer_phone"),
             "lead_exists": state.get("lead_exists", False),
             "known": state.get("known", {}),
+            "kb": state.get("kb_chunks", []),
         }
         system = build_plan_system(context, self.registry.describe())
         messages = [LLMMessage(role=m["role"], content=m["content"]) for m in state["history"]]

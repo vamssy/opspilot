@@ -18,6 +18,7 @@ class AgentState(TypedDict, total=False):
     lead_exists: bool
     known: dict[str, Any]
     history: list[dict[str, str]]  # [{role, content}]
+    kb_chunks: list[dict]  # grounding snippets retrieved before planning
     inbound_text: str
     trace_id: str
     turn_id: str

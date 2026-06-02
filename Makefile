@@ -50,6 +50,9 @@ revision:
 seed:
 	PYTHONPATH=apps/api/src $(VENV)/bin/python apps/api/scripts/seed.py
 
+seed-kb:
+	PYTHONPATH=apps/api/src $(VENV)/bin/python apps/api/scripts/seed_kb.py
+
 test:
 	$(VENV)/bin/pytest apps/api -q
 

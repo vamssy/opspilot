@@ -67,6 +67,17 @@ def _approx_tokens(text: str) -> int:
     return max(1, len(text) // 4)
 
 
+def _grounded_reply(kb: list[dict]) -> str:
+    """Answer from the top KB snippet — trimmed to the first couple of sentences
+    so the reply stays chat-sized. Prices/policies come verbatim from the KB."""
+    text = kb[0]["text"].replace("\n\n", " ").strip()
+    sentences = text.split(". ")
+    answer = ". ".join(sentences[:2]).strip()
+    if not answer.endswith("."):
+        answer += "."
+    return answer
+
+
 def _extract_area(text: str) -> str | None:
     low = text.lower()
     for key, canon in _AREAS.items():
@@ -217,9 +228,30 @@ class MockLLMClient(LLMClient):
             )
 
         top_intent = "booking" if intent == "book" else "enquiry"
+        qual = {
+            "name": "confirmed" if name else "missing",
+            "budget_band": "confirmed" if budget else "missing",
+            "preferred_area": "confirmed" if area else "missing",
+            "intent": "confirmed" if intent != "other" else "missing",
+        }
+
+        # Grounded answer to a policy / fees / availability question — uses ONLY
+        # the retrieved KB snippets (no invented prices). Quote requests fall
+        # through to draft_quote below.
+        kb = ctx.get("kb") or []
+        info_q = any(
+            w in low
+            for w in (
+                "commission", "fee", "deposit", "policy", "hour", "visa", "document",
+                "cheque", "vat", "ejari", "available", "availab", "register", "rules",
+                "what is", "what's", "do you", "can i", "how do",
+            )
+        )
+        wants_quote = any(w in low for w in ("quote", "price", "cost", "how much"))
+        if info_q and not wants_quote and kb:
+            return self._turn(top_intent, 0.85, tool_calls, _grounded_reply(kb), qual)
 
         # Pricing/quote request.
-        wants_quote = any(w in low for w in ("quote", "price", "cost", "how much"))
         if wants_quote and area in _PRICE_BY_AREA and customer_id:
             sku, desc, price = _PRICE_BY_AREA[area]
             discount = 10.0 if "discount" in low else 0.0  # >5% → triggers approval
@@ -267,12 +299,6 @@ class MockLLMClient(LLMClient):
             created_lead = True
 
         reply = self._compose_reply(created_lead, wants_quote, name, area, budget)
-        qual = {
-            "name": "confirmed" if name else "missing",
-            "budget_band": "confirmed" if budget else "missing",
-            "preferred_area": "confirmed" if area else "missing",
-            "intent": "confirmed" if intent != "other" else "missing",
-        }
         return self._turn(top_intent, 0.9, tool_calls, reply, qual)
 
     @staticmethod

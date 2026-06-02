@@ -149,10 +149,23 @@ async def schedule_followup(inp: ScheduleFollowupInput, ctx: ToolContext) -> Sch
 
 @registry.register("search_policy", input_model=SearchPolicyInput, output_model=SearchPolicyOutput)
 async def search_policy(inp: SearchPolicyInput, ctx: ToolContext) -> SearchPolicyOutput:
-    """RAG retrieval over the policy/pricing KB. Stubbed until Sprint 5 (pgvector)."""
-    # Returns no results for now; the agent must not hallucinate and should ask a
-    # clarifying question or escalate (PRD §5.5.5 edge case).
-    return SearchPolicyOutput(chunks=[], no_results=True)
+    """RAG retrieval over the policy/pricing KB (pgvector cosine search)."""
+    from sme_schemas import PolicyChunk
+
+    from ..embeddings import get_embedder
+    from ..repositories import kb as kb_repo
+
+    query_vec = get_embedder().embed_one(inp.query)
+    hits = await kb_repo.search(
+        ctx.session, embedding=query_vec, namespace=inp.namespace, top_k=inp.top_k
+    )
+    chunks = [
+        PolicyChunk(
+            chunk_id=str(c.id), text=c.text, source=c.source, score=round(score, 4)
+        )
+        for c, score in hits
+    ]
+    return SearchPolicyOutput(chunks=chunks, no_results=len(chunks) == 0)
 
 
 @registry.register(

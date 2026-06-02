@@ -63,8 +63,9 @@ async def db_factory():
     await _ensure_test_db()
     engine = create_async_engine(TEST_URL)
     async with engine.begin() as conn:
+        await conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))  # for kb_chunks
         await conn.run_sync(Base.metadata.create_all)
-        await conn.execute(text(f"TRUNCATE {_TABLES} RESTART IDENTITY CASCADE"))
+        await conn.execute(text(f"TRUNCATE {_TABLES}, kb_chunks RESTART IDENTITY CASCADE"))
     factory = async_sessionmaker(engine, expire_on_commit=False)
 
     # Redirect the app's global engine/sessionmaker to the test DB.

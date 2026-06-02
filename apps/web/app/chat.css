@@ -1,0 +1,75 @@
+/* Customer chat — ported from the redesign, scoped under .cp. Fills an iOS frame.
+   Uses the shared tokens from console.css. */
+
+.cp { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; padding: 40px 20px; font-family: var(--font-sans); color: var(--text); background: var(--bg); background-image: radial-gradient(var(--grid-line) 1px, transparent 1px); background-size: 22px 22px; }
+.cp .stage-top { display: flex; align-items: center; gap: 12px; width: 100%; max-width: 460px; }
+.cp .stage-top .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: inherit; }
+.cp .stage-top .logo { width: 32px; height: 32px; border-radius: 9px; background: var(--accent); color: var(--accent-on); display: grid; place-items: center; font-family: var(--font-display); font-weight: 800; font-size: 15px; }
+.cp .stage-top .nm { font-family: var(--font-display); font-weight: var(--display-weight); font-size: 15px; letter-spacing: -.01em; }
+.cp .stage-top .grow { flex: 1; }
+.cp .stage-top a { color: var(--text-muted); font-size: 13px; font-weight: 600; text-decoration: none; }
+.cp .stage-top a:hover { color: var(--text); }
+.cp .stage-cap { max-width: 460px; text-align: center; color: var(--text-faint); font-size: 12.5px; line-height: 1.5; }
+.cp .stage-cap .mono { font-family: var(--font-mono); }
+.cp .theme-sw { display: inline-flex; gap: 4px; padding: 3px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); }
+.cp .theme-sw button { width: 20px; height: 20px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; padding: 0; }
+.cp .theme-sw button[aria-pressed="true"] { border-color: var(--text); }
+.cp .sw-calm { background: #f6f7f5; box-shadow: inset 0 0 0 1px #d6d9d3; }
+.cp .sw-console { background: #0c0f0e; }
+.cp .sw-editorial { background: #f3efe7; box-shadow: inset 0 0 0 1px #d3cab6; }
+
+.cp .chat-root { height: 100%; display: flex; flex-direction: column; background: var(--bg); color: var(--text); font-family: var(--font-sans); position: relative; }
+.cp .chat-hd { flex: none; display: flex; align-items: center; gap: 11px; padding: 56px 16px 11px; border-bottom: 1px solid var(--border); background: color-mix(in oklab, var(--surface) 88%, transparent); backdrop-filter: blur(10px); position: relative; z-index: 5; }
+.cp .chat-hd .back { color: var(--text-faint); display: grid; place-items: center; width: 18px; }
+.cp .chat-hd .back svg { width: 12px; height: 18px; }
+.cp .chat-hd .av { width: 40px; height: 40px; border-radius: 50%; background: var(--accent); color: var(--accent-on); display: grid; place-items: center; flex-shrink: 0; }
+.cp .chat-hd .av svg { width: 22px; height: 22px; }
+.cp .chat-hd .meta { flex: 1; min-width: 0; }
+.cp .chat-hd .nm { font-weight: 700; font-size: 15.5px; line-height: 1.15; letter-spacing: -.01em; }
+.cp .chat-hd .st { font-size: 11.5px; color: var(--accent-strong); font-family: var(--font-mono); display: flex; align-items: center; gap: 5px; margin-top: 2px; }
+.cp .chat-hd .st .beat { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); animation: cbeat 1.7s ease-in-out infinite; }
+@keyframes cbeat { 0%,100% { opacity: 1; } 50% { opacity: .3; } }
+.cp .chat-hd .info { color: var(--text-faint); }
+.cp .chat-hd .info svg { width: 19px; height: 19px; }
+
+.cp .chat-scroll { flex: 1; overflow-y: auto; padding: 14px 14px 6px; display: flex; flex-direction: column; gap: 8px; scroll-behavior: smooth; }
+.cp .day { align-self: center; font-size: 11px; font-weight: 600; color: var(--text-faint); background: var(--surface-3); padding: 4px 11px; border-radius: 999px; margin: 4px 0 8px; font-family: var(--font-mono); }
+
+.cp .row { display: flex; }
+.cp .row.me { justify-content: flex-end; }
+.cp .row.agent { justify-content: flex-start; }
+.cp .msg { max-width: 80%; padding: 9px 12px; border-radius: 16px; font-size: 14px; line-height: 1.5; position: relative; animation: pop .26s cubic-bezier(.2,.8,.3,1) both; word-wrap: break-word; white-space: pre-line; }
+@keyframes pop { from { transform: translateY(8px); } to { transform: none; } }
+.cp .msg.me { background: var(--accent); color: var(--accent-on); border-bottom-right-radius: 5px; }
+.cp .msg.agent { background: var(--surface); border: 1px solid var(--border); border-bottom-left-radius: 5px; }
+.cp .msg .qlabel { font-size: 9.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--accent-strong); margin-bottom: 4px; }
+.cp .msg .time { font-size: 10px; margin-top: 5px; display: flex; align-items: center; justify-content: flex-end; gap: 4px; font-family: var(--font-mono); }
+.cp .msg.me .time { color: color-mix(in oklab, var(--accent-on) 75%, transparent); }
+.cp .msg.agent .time { color: var(--text-faint); }
+.cp .msg .time svg { width: 14px; height: 12px; }
+
+.cp .notice { align-self: center; max-width: 90%; display: flex; align-items: flex-start; gap: 9px; padding: 10px 13px; border-radius: 12px; font-size: 12px; line-height: 1.45; margin: 3px 0; animation: pop .26s both; }
+.cp .notice svg { width: 14px; height: 14px; flex-shrink: 0; margin-top: 1px; }
+.cp .notice.hold { background: var(--warm-weak); color: var(--warm); }
+.cp .notice b { font-weight: 700; }
+
+.cp .typing { display: inline-flex; gap: 4px; padding: 12px 14px; }
+.cp .typing i { width: 7px; height: 7px; border-radius: 50%; background: var(--text-faint); animation: tdot 1.2s infinite; }
+.cp .typing i:nth-child(2) { animation-delay: .15s; }
+.cp .typing i:nth-child(3) { animation-delay: .3s; }
+@keyframes tdot { 0%,80%,100% { transform: translateY(0); opacity: .4; } 40% { transform: translateY(-4px); opacity: 1; } }
+
+.cp .suggs { flex: none; display: flex; gap: 7px; padding: 8px 12px 4px; flex-wrap: wrap; }
+.cp .sugg { font-size: 12.5px; font-weight: 600; padding: 7px 12px; border-radius: 999px; cursor: pointer; border: 1px solid color-mix(in oklab, var(--accent) 28%, transparent); background: var(--surface); color: var(--accent-strong); transition: all .13s; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.cp .sugg:hover { background: var(--accent-weak); transform: translateY(-1px); }
+
+.cp .composer { flex: none; display: flex; align-items: center; gap: 9px; padding: 9px 12px 30px; border-top: 1px solid var(--border); background: var(--surface); }
+.cp .c-tools { color: var(--text-faint); display: grid; place-items: center; }
+.cp .c-tools svg { width: 22px; height: 22px; }
+.cp .c-input { flex: 1; background: var(--surface-3); border: 1px solid var(--border); border-radius: 999px; padding: 10px 15px; font: inherit; font-size: 14px; color: var(--text); outline: none; }
+.cp .c-input::placeholder { color: var(--text-faint); }
+.cp .c-input:focus { border-color: color-mix(in oklab, var(--accent) 45%, transparent); }
+.cp .c-send { width: 40px; height: 40px; flex-shrink: 0; border-radius: 50%; border: 0; background: var(--accent); color: var(--accent-on); display: grid; place-items: center; cursor: pointer; transition: transform .13s, background .13s; }
+.cp .c-send:hover { background: var(--accent-strong); transform: scale(1.06); }
+.cp .c-send:disabled { opacity: .4; cursor: default; transform: none; }
+.cp .c-send svg { width: 18px; height: 18px; }

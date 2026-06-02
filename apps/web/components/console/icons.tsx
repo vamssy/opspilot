@@ -26,6 +26,7 @@ export const ICONS: Record<string, string> = {
   arrowRight: "M5 12h14 M12 5l7 7-7 7",
   sparkle: "M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3z",
   download: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4 M7 10l5 5 5-5 M12 15V3",
+  bot: "M12 8V4H8 M2 14h2 M20 14h2 M15 13v2 M9 13v2 M7 8h10a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z",
 };
 
 export const NODE_ICON: Record<string, string> = {

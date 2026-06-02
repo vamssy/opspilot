@@ -5,6 +5,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime, time, timedelta, timezone
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..db.models import FollowUp
@@ -53,3 +54,64 @@ async def create(
     session.add(fu)
     await session.flush()
     return fu, shifted
+
+
+async def get(session: AsyncSession, followup_id: uuid.UUID) -> FollowUp | None:
+    return await session.get(FollowUp, followup_id)
+
+
+async def list_followups(
+    session: AsyncSession, *, status: str | None = "scheduled", limit: int = 50
+) -> list[FollowUp]:
+    stmt = select(FollowUp)
+    if status:
+        stmt = stmt.where(FollowUp.status == status)
+    stmt = stmt.order_by(FollowUp.scheduled_at.asc()).limit(limit)
+    res = await session.execute(stmt)
+    return list(res.scalars().all())
+
+
+async def due_now(session: AsyncSession, *, limit: int = 50) -> list[FollowUp]:
+    """Scheduled follow-ups whose time has arrived (scheduler picks these up)."""
+    now = datetime.now(timezone.utc)
+    res = await session.execute(
+        select(FollowUp)
+        .where(FollowUp.status == "scheduled", FollowUp.scheduled_at <= now)
+        .order_by(FollowUp.scheduled_at.asc())
+        .limit(limit)
+    )
+    return list(res.scalars().all())
+
+
+async def mark_dispatched(session: AsyncSession, fu: FollowUp) -> None:
+    fu.status = "dispatched"
+    fu.dispatched_at = datetime.now(timezone.utc)
+    await session.flush()
+
+
+async def mark_cancelled(session: AsyncSession, fu: FollowUp) -> None:
+    fu.status = "cancelled"
+    await session.flush()
+
+
+async def supersede_open_for_conversation(
+    session: AsyncSession, conversation_id: uuid.UUID
+) -> int:
+    """When a customer replies, pending follow-ups are no longer needed
+    (FR-FU-2). Returns the count superseded."""
+    rows = list(
+        (
+            await session.execute(
+                select(FollowUp).where(
+                    FollowUp.conversation_id == conversation_id,
+                    FollowUp.status == "scheduled",
+                )
+            )
+        )
+        .scalars()
+        .all()
+    )
+    for fu in rows:
+        fu.status = "superseded"
+    await session.flush()
+    return len(rows)

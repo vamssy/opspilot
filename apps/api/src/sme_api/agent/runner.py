@@ -16,6 +16,7 @@ from ..llm import get_llm_client
 from ..observability import new_trace_id
 from ..repositories import conversations as conv_repo
 from ..repositories import customers as cust_repo
+from ..repositories import followups as fu_repo
 from ..repositories import leads as lead_repo
 from ..tools import registry
 from .graph import AgentGraph
@@ -58,6 +59,8 @@ async def run_agent_turn(conversation_id: uuid.UUID, inbound_text: str) -> TurnR
             content=inbound_text,
             trace_id=trace_id,
         )
+        # A reply makes any pending follow-ups moot (FR-FU-2).
+        await fu_repo.supersede_open_for_conversation(s, conversation_id)
         await s.commit()
 
     # 2. Run the turn in a fresh transaction.

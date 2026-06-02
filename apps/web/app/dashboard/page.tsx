@@ -2,25 +2,38 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { api, Conversation, Escalation, Lead, TodayMetrics } from "@/lib/api";
+import {
+  api,
+  Conversation,
+  Escalation,
+  FollowUp,
+  Lead,
+  Quote,
+  TodayMetrics,
+} from "@/lib/api";
 
 export default function Dashboard() {
   const [metrics, setMetrics] = useState<TodayMetrics | null>(null);
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [leads, setLeads] = useState<Lead[]>([]);
   const [escalations, setEscalations] = useState<Escalation[]>([]);
+  const [quotes, setQuotes] = useState<Quote[]>([]);
+  const [followups, setFollowups] = useState<FollowUp[]>([]);
   const [convStatus, setConvStatus] = useState<string>("");
   const [leadTemp, setLeadTemp] = useState<string>("");
   const [err, setErr] = useState<string | null>(null);
 
-  // Metrics tiles + escalation queue refresh every 10s (FR-DASH-3).
+  // Metrics tiles + approval/escalation queues refresh every 10s (FR-DASH-3).
+  function refresh() {
+    api.metricsToday().then(setMetrics).catch((e) => setErr(String(e)));
+    api.escalations().then(setEscalations).catch(() => {});
+    api.quotes("pending_approval").then(setQuotes).catch(() => {});
+    api.followups().then(setFollowups).catch(() => {});
+  }
+
   useEffect(() => {
-    const load = () => {
-      api.metricsToday().then(setMetrics).catch((e) => setErr(String(e)));
-      api.escalations().then(setEscalations).catch(() => {});
-    };
-    load();
-    const t = setInterval(load, 10_000);
+    refresh();
+    const t = setInterval(refresh, 10_000);
     return () => clearInterval(t);
   }, []);
 
@@ -31,6 +44,23 @@ export default function Dashboard() {
   useEffect(() => {
     api.leads({ temperature: leadTemp || undefined }).then(setLeads).catch(() => {});
   }, [leadTemp]);
+
+  async function approve(id: string) {
+    await api.approveQuote(id).catch((e) => setErr(String(e)));
+    refresh();
+  }
+  async function reject(id: string) {
+    await api.rejectQuote(id).catch((e) => setErr(String(e)));
+    refresh();
+  }
+  async function resolveEsc(id: string) {
+    await api.resolveEscalation(id, true).catch((e) => setErr(String(e)));
+    refresh();
+  }
+  async function cancelFu(id: string) {
+    await api.cancelFollowup(id).catch((e) => setErr(String(e)));
+    refresh();
+  }
 
   return (
     <main className="min-h-screen bg-slate-50 p-6">
@@ -134,14 +164,61 @@ export default function Dashboard() {
           </Panel>
         </div>
 
-        <Panel title={`Escalations & approvals (${escalations.length} open)`}>
+        <Panel title={`Quote approvals (${quotes.length} pending)`}>
+          <table className="w-full text-sm">
+            <thead className="text-left text-slate-400">
+              <tr>
+                <th className="py-1">Quote</th>
+                <th>Total (AED)</th>
+                <th>Discount</th>
+                <th>Reason</th>
+                <th className="text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {quotes.map((q) => (
+                <tr key={q.id} className="border-t border-slate-100">
+                  <td className="py-2 font-mono text-xs">{q.id.slice(0, 8)}</td>
+                  <td className="text-slate-700">{Number(q.total_aed).toLocaleString()}</td>
+                  <td className="text-slate-600">{q.discount_pct}%</td>
+                  <td className="text-slate-500">{q.approval_reason}</td>
+                  <td className="text-right space-x-2 whitespace-nowrap">
+                    <a
+                      href={api.quotePdfUrl(q.id)}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-slate-500 hover:underline"
+                    >
+                      PDF
+                    </a>
+                    <button
+                      onClick={() => approve(q.id)}
+                      className="rounded bg-green-600 text-white px-2 py-0.5 text-xs"
+                    >
+                      Approve & send
+                    </button>
+                    <button
+                      onClick={() => reject(q.id)}
+                      className="rounded bg-slate-200 text-slate-700 px-2 py-0.5 text-xs"
+                    >
+                      Reject
+                    </button>
+                  </td>
+                </tr>
+              ))}
+              {quotes.length === 0 && <Empty cols={5} />}
+            </tbody>
+          </table>
+        </Panel>
+
+        <Panel title={`Escalations (${escalations.length} open)`}>
           <table className="w-full text-sm">
             <thead className="text-left text-slate-400">
               <tr>
                 <th className="py-1">Reason</th>
                 <th>Urgency</th>
                 <th>Summary</th>
-                <th></th>
+                <th className="text-right">Action</th>
               </tr>
             </thead>
             <tbody>
@@ -153,18 +230,57 @@ export default function Dashboard() {
                     </span>
                   </td>
                   <td className="text-slate-600">{e.urgency}</td>
-                  <td className="text-slate-500 max-w-md truncate">{e.summary}</td>
-                  <td className="text-right">
+                  <td className="text-slate-500 max-w-sm truncate">{e.summary}</td>
+                  <td className="text-right space-x-2 whitespace-nowrap">
                     <Link
                       href={`/dashboard/conversations/${e.conversation_id}`}
                       className="text-whatsapp-header hover:underline"
                     >
                       view
                     </Link>
+                    <button
+                      onClick={() => resolveEsc(e.id)}
+                      className="rounded bg-green-600 text-white px-2 py-0.5 text-xs"
+                    >
+                      Resolve → agent
+                    </button>
                   </td>
                 </tr>
               ))}
               {escalations.length === 0 && <Empty cols={4} />}
+            </tbody>
+          </table>
+        </Panel>
+
+        <Panel title={`Scheduled follow-ups (${followups.length})`}>
+          <table className="w-full text-sm">
+            <thead className="text-left text-slate-400">
+              <tr>
+                <th className="py-1">When</th>
+                <th>Channel</th>
+                <th>Template</th>
+                <th>Reason</th>
+                <th className="text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {followups.map((f) => (
+                <tr key={f.id} className="border-t border-slate-100">
+                  <td className="py-2 text-slate-500">{fmtDate(f.scheduled_at)}</td>
+                  <td className="text-slate-600">{f.channel}</td>
+                  <td className="text-slate-600">{f.template_id}</td>
+                  <td className="text-slate-500 max-w-xs truncate">{f.reason}</td>
+                  <td className="text-right">
+                    <button
+                      onClick={() => cancelFu(f.id)}
+                      className="rounded bg-slate-200 text-slate-700 px-2 py-0.5 text-xs"
+                    >
+                      Cancel
+                    </button>
+                  </td>
+                </tr>
+              ))}
+              {followups.length === 0 && <Empty cols={5} />}
             </tbody>
           </table>
         </Panel>

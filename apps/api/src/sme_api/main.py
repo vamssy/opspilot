@@ -1,18 +1,46 @@
 """FastAPI application factory.
 
-Wires logging, CORS (for the Next.js dashboard during local dev), and routers.
-Datastore connections and the agent orchestrator are added in later sprints.
+Wires logging, CORS (for the Next.js dashboard during local dev), routers, and a
+background follow-up scheduler started via the lifespan.
 """
 
 from __future__ import annotations
+
+import asyncio
+import contextlib
+from collections.abc import AsyncIterator
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from . import __version__
-from .api import conversations, customers, escalations, health, leads, metrics, ws
+from .api import (
+    conversations,
+    customers,
+    escalations,
+    followups,
+    health,
+    leads,
+    metrics,
+    quotes,
+    ws,
+)
 from .config import get_settings
 from .logging import configure_logging, get_logger
+from .services.scheduler import followup_loop
+
+
+@contextlib.asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    log = get_logger("app")
+    task = asyncio.create_task(followup_loop(interval_seconds=30))
+    log.info("scheduler.started")
+    try:
+        yield
+    finally:
+        task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await task
 
 
 def create_app() -> FastAPI:
@@ -24,6 +52,7 @@ def create_app() -> FastAPI:
         title="SME AI Operations Agent API",
         version=__version__,
         description="WhatsApp-native AI agent + lightweight CRM for UAE SMEs.",
+        lifespan=lifespan,
     )
 
     # Local dev only: the Next.js dev server runs on :3000.
@@ -39,6 +68,8 @@ def create_app() -> FastAPI:
     app.include_router(customers.router)
     app.include_router(conversations.router)
     app.include_router(leads.router)
+    app.include_router(quotes.router)
+    app.include_router(followups.router)
     app.include_router(escalations.router)
     app.include_router(metrics.router)
     app.include_router(ws.router)

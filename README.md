@@ -105,7 +105,9 @@ Built sprint-by-sprint (see PRD §12):
 3. **Agent loop & tool-calling** — LangGraph state machine, decorator tool registry,
    all 6 tools wired to the CRM, structured-output validation + guard layer (escalation
    as code), WebSocket chat, every tool call logged for replay ✅
-4. Quotes, follow-ups, escalation queue
+4. **Quotes, follow-ups, escalation** — quote approve→send→delivered-card flow with
+   PDF (VAT) rendering, in-process follow-up scheduler (DND + supersede-on-reply),
+   escalation acknowledge/resolve→return-to-agent, dashboard approval UI ✅
 5. Knowledge base & policy lookup (pgvector RAG)
 6. Evaluation & hardening (eval set, Promptfoo CI, metrics)
 7. Polish, demo, deploy

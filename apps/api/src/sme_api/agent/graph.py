@@ -289,12 +289,9 @@ class AgentGraph:
             return {}  # reply already set (escalation / opt-out / spam)
         turn = state.get("turn")
         reply = turn.customer_reply if turn else HANDOFF_NOTICE
-        # A drafted quote renders as a quote_card in the chat surface.
-        msg_type = "text"
-        for r in state.get("tool_results", []):
-            if r.tool_name == "draft_quote" and r.ok:
-                msg_type = "quote_card"
-        return {"final_reply": reply, "final_message_type": msg_type}
+        # The draft reply is plain text ("a quote is being prepared"). The rendered
+        # quote_card is delivered only when the quote is approved + sent (Sprint 4).
+        return {"final_reply": reply, "final_message_type": "text"}
 
     async def run(self, state: AgentState) -> AgentState:
         # Low recursion limit: a healthy turn is classify→plan→guard→dispatch

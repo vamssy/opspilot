@@ -81,6 +81,31 @@ export type Escalation = {
   created_at: string;
 };
 
+export type Quote = {
+  id: string;
+  conversation_id: string;
+  customer_id: string;
+  subtotal_aed: string;
+  discount_pct: string;
+  discount_aed: string;
+  total_aed: string;
+  status: string;
+  valid_until: string;
+  approval_reason: string | null;
+  created_at: string;
+};
+
+export type FollowUp = {
+  id: string;
+  lead_id: string;
+  conversation_id: string;
+  scheduled_at: string;
+  channel: string;
+  template_id: string;
+  reason: string | null;
+  status: string;
+};
+
 async function post<T>(path: string, body: unknown): Promise<T> {
   const res = await fetch(`/api${path}`, {
     method: "POST",
@@ -110,6 +135,16 @@ export const api = {
     post<Conversation>("/v1/conversations", { customer_phone, channel: "web" }),
   toolCalls: (id: string) => get<ToolCall[]>(`/v1/conversations/${id}/tool-calls`),
   escalations: () => get<Escalation[]>("/v1/escalations?status=open"),
+  acknowledgeEscalation: (id: string) => post<Escalation>(`/v1/escalations/${id}/acknowledge`, {}),
+  resolveEscalation: (id: string, return_to_agent = true) =>
+    post<Escalation>(`/v1/escalations/${id}/resolve`, { return_to_agent }),
+  quotes: (status?: string) =>
+    get<Quote[]>(`/v1/quotes${status ? `?status=${status}` : ""}`),
+  approveQuote: (id: string) => post<Quote>(`/v1/quotes/${id}/approve`, {}),
+  rejectQuote: (id: string) => post<Quote>(`/v1/quotes/${id}/reject`, {}),
+  quotePdfUrl: (id: string) => `/api/v1/quotes/${id}/pdf`,
+  followups: () => get<FollowUp[]>("/v1/followups?status=scheduled"),
+  cancelFollowup: (id: string) => post<FollowUp>(`/v1/followups/${id}/cancel`, {}),
   leads: (params: { status?: string; temperature?: string } = {}) => {
     const q = new URLSearchParams();
     if (params.status) q.set("status", params.status);

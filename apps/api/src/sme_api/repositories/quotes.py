@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import uuid
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..db.models import Quote
+from .audit import record_audit
 
 # Policy thresholds (PRD §5.5.3): above either, the quote needs human approval.
 DISCOUNT_APPROVAL_PCT = Decimal("5")
@@ -63,3 +65,71 @@ async def create(
     session.add(quote)
     await session.flush()
     return quote
+
+
+async def get(session: AsyncSession, quote_id: uuid.UUID) -> Quote | None:
+    return await session.get(Quote, quote_id)
+
+
+async def list_quotes(
+    session: AsyncSession, *, status: str | None = None, limit: int = 50
+) -> list[Quote]:
+    stmt = select(Quote)
+    if status:
+        stmt = stmt.where(Quote.status == status)
+    stmt = stmt.order_by(Quote.created_at.desc()).limit(limit)
+    res = await session.execute(stmt)
+    return list(res.scalars().all())
+
+
+# Allowed status transitions (PRD §9.6 / §4.5).
+_TRANSITIONS = {
+    "draft": {"pending_approval", "approved", "rejected"},
+    "pending_approval": {"approved", "rejected"},
+    "approved": {"sent", "rejected"},
+    "sent": {"accepted", "rejected", "expired"},
+}
+
+
+async def _transition(
+    session: AsyncSession,
+    quote: Quote,
+    to_status: str,
+    *,
+    actor_id: uuid.UUID | None,
+    extra: dict | None = None,
+) -> Quote:
+    if to_status not in _TRANSITIONS.get(quote.status, set()):
+        raise ValueError(f"cannot move quote from {quote.status} to {to_status}")
+    before = quote.status
+    quote.status = to_status
+    for k, v in (extra or {}).items():
+        setattr(quote, k, v)
+    await record_audit(
+        session,
+        table_name="quotes",
+        row_id=quote.id,
+        action="update",
+        diff={"status": {"from": before, "to": to_status}},
+        actor_type="human",
+        actor_id=actor_id,
+    )
+    await session.flush()
+    return quote
+
+
+async def approve(session: AsyncSession, quote: Quote, *, actor_id: uuid.UUID | None) -> Quote:
+    return await _transition(
+        session, quote, "approved", actor_id=actor_id, extra={"approved_by": actor_id}
+    )
+
+
+async def reject(session: AsyncSession, quote: Quote, *, actor_id: uuid.UUID | None) -> Quote:
+    return await _transition(session, quote, "rejected", actor_id=actor_id)
+
+
+async def mark_sent(session: AsyncSession, quote: Quote, *, actor_id: uuid.UUID | None) -> Quote:
+    return await _transition(
+        session, quote, "sent", actor_id=actor_id,
+        extra={"sent_at": datetime.now(timezone.utc)},
+    )

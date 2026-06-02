@@ -7,7 +7,7 @@ contract) and from the ORM models (persistence). These shape the HTTP boundary.
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from uuid import UUID
 
@@ -107,6 +107,42 @@ class ToolCallRead(_ORM):
     duration_ms: int | None
     requires_approval: bool
     trace_id: str
+    created_at: datetime
+
+
+# ── Quotes ────────────────────────────────────────────────────────────────────
+
+
+class QuoteRead(_ORM):
+    id: UUID
+    conversation_id: UUID
+    customer_id: UUID
+    lead_id: UUID | None
+    line_items: list
+    subtotal_aed: Decimal
+    discount_pct: Decimal
+    discount_aed: Decimal
+    total_aed: Decimal
+    status: str
+    valid_until: date
+    approval_reason: str | None
+    sent_at: datetime | None
+    created_at: datetime
+
+
+# ── Follow-ups ────────────────────────────────────────────────────────────────
+
+
+class FollowUpRead(_ORM):
+    id: UUID
+    lead_id: UUID
+    conversation_id: UUID
+    scheduled_at: datetime
+    channel: str
+    template_id: str
+    reason: str | None
+    status: str
+    dispatched_at: datetime | None
     created_at: datetime
 
 

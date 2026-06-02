@@ -2,7 +2,10 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { ArrowLeft, Wrench } from "lucide-react";
 import { api, ConversationDetail, ToolCall } from "@/lib/api";
+import { AppShell } from "@/components/AppShell";
+import { Badge, Panel } from "@/components/ui";
 
 export default function ConversationDetailPage({ params }: { params: { id: string } }) {
   const [conv, setConv] = useState<ConversationDetail | null>(null);
@@ -15,94 +18,66 @@ export default function ConversationDetailPage({ params }: { params: { id: strin
   }, [params.id]);
 
   return (
-    <main className="min-h-screen bg-slate-50 p-6">
-      <div className="max-w-3xl mx-auto space-y-4">
-        <Link href="/dashboard" className="text-sm text-whatsapp-header hover:underline">
-          ← Back to dashboard
+    <AppShell
+      title="Conversation"
+      subtitle={params.id}
+      right={
+        <Link href="/dashboard" className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-600 hover:underline">
+          <ArrowLeft size={15} /> Back
         </Link>
+      }
+    >
+      {err && <div className="text-sm text-red-600">{err}</div>}
 
-        {err && <div className="text-sm text-red-600">{err}</div>}
-
-        {conv && (
-          <>
-            <header className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-              <div className="flex items-center justify-between">
-                <h1 className="font-semibold text-slate-900">Conversation</h1>
-                <span className="text-xs rounded px-2 py-0.5 bg-slate-100 text-slate-600">
-                  {conv.status}
-                </span>
-              </div>
-              <div className="text-xs text-slate-400 mt-1 font-mono">{conv.id}</div>
-            </header>
-
-            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm space-y-2">
-              {conv.messages.map((m) => (
-                <div
-                  key={m.id}
-                  className={m.direction === "outbound" ? "flex justify-end" : "flex justify-start"}
-                >
-                  <div
-                    className={
-                      "max-w-[75%] rounded-lg px-3 py-2 text-sm " +
-                      (m.direction === "outbound"
-                        ? "bg-whatsapp-bubbleOut"
-                        : "bg-slate-100")
-                    }
-                  >
-                    <div className="text-[10px] uppercase tracking-wide text-slate-400">
-                      {m.sender_role}
+      {conv && (
+        <div className="grid gap-5 lg:grid-cols-5">
+          <div className="lg:col-span-3">
+            <Panel title="Message log" action={<Badge tone={conv.status === "paused_for_human" ? "amber" : "green"}>{conv.status}</Badge>}>
+              <div className="space-y-2.5">
+                {conv.messages.map((m) => {
+                  const mine = m.direction === "outbound";
+                  return (
+                    <div key={m.id} className={mine ? "flex justify-end" : "flex justify-start"}>
+                      <div className={`max-w-[78%] whitespace-pre-line rounded-2xl px-3.5 py-2 text-sm shadow-sm ${mine ? "bg-brand-50 text-slate-800" : "bg-slate-100 text-slate-800"}`}>
+                        <div className="mb-0.5 text-[10px] uppercase tracking-wide text-slate-400">{m.sender_role}</div>
+                        {m.content}
+                      </div>
                     </div>
-                    <div>{m.content}</div>
-                  </div>
-                </div>
-              ))}
-              {conv.messages.length === 0 && (
-                <div className="text-sm text-slate-400 text-center py-4">No messages</div>
-              )}
-            </div>
+                  );
+                })}
+                {conv.messages.length === 0 && <div className="py-6 text-center text-sm text-slate-400">No messages</div>}
+              </div>
+            </Panel>
+          </div>
 
-            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-              <h2 className="font-semibold text-slate-900 mb-2">
-                Tool calls <span className="text-slate-400 font-normal">({tools.length})</span>
-              </h2>
-              <div className="space-y-1">
+          <div className="lg:col-span-2">
+            <Panel title={`Tool calls · ${tools.length}`} icon={<Wrench size={16} />}>
+              <div className="space-y-2">
                 {tools.map((t) => (
-                  <details key={t.id} className="text-sm border-b border-slate-100 pb-1">
-                    <summary className="cursor-pointer flex items-center gap-2">
+                  <details key={t.id} className="rounded-lg border border-slate-100 bg-slate-50/50 p-2.5 text-sm">
+                    <summary className="flex cursor-pointer items-center gap-2">
                       <ToolStatus status={t.status} />
-                      <span className="font-mono text-slate-700">{t.tool_name}</span>
-                      {t.requires_approval && (
-                        <span className="text-[10px] rounded bg-amber-100 text-amber-700 px-1">
-                          needs approval
-                        </span>
-                      )}
-                      {t.duration_ms != null && (
-                        <span className="text-[10px] text-slate-400">{t.duration_ms}ms</span>
-                      )}
+                      <span className="font-mono text-xs font-medium text-slate-700">{t.tool_name}</span>
+                      {t.requires_approval && <Badge tone="amber">approval</Badge>}
+                      {t.duration_ms != null && <span className="ml-auto text-[10px] text-slate-400">{t.duration_ms}ms</span>}
                     </summary>
-                    <pre className="mt-1 bg-slate-50 rounded p-2 text-[11px] overflow-x-auto">
-{JSON.stringify({ arguments: t.arguments, output: t.output, error: t.error_message }, null, 2)}
+                    <pre className="mt-2 overflow-x-auto rounded bg-white p-2 text-[11px] leading-relaxed text-slate-600 ring-1 ring-slate-100">
+{JSON.stringify({ args: t.arguments, output: t.output, error: t.error_message }, null, 2)}
                     </pre>
+                    <div className="mt-1.5 text-[10px] text-slate-400">trace: {t.trace_id}</div>
                   </details>
                 ))}
-                {tools.length === 0 && (
-                  <div className="text-sm text-slate-400 py-2">No tool calls</div>
-                )}
+                {tools.length === 0 && <div className="py-6 text-center text-sm text-slate-400">No tool calls</div>}
               </div>
-            </div>
-          </>
-        )}
-      </div>
-    </main>
+            </Panel>
+          </div>
+        </div>
+      )}
+    </AppShell>
   );
 }
 
 function ToolStatus({ status }: { status: string }) {
-  const color =
-    status === "success"
-      ? "bg-green-100 text-green-700"
-      : status === "requires_approval"
-        ? "bg-amber-100 text-amber-700"
-        : "bg-red-100 text-red-700";
-  return <span className={`rounded px-1.5 text-[10px] ${color}`}>{status}</span>;
+  const tone = status === "success" ? "green" : status === "requires_approval" ? "amber" : "red";
+  return <Badge tone={tone as "green" | "amber" | "red"}>{status}</Badge>;
 }

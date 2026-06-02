@@ -15,6 +15,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from . import __version__
 from .api import (
+    console,
     conversations,
     customers,
     escalations,
@@ -80,6 +81,7 @@ def create_app() -> FastAPI:
     app.include_router(followups.router)
     app.include_router(escalations.router)
     app.include_router(metrics.router)
+    app.include_router(console.router)
     app.include_router(ws.router)
 
     log.info("app.startup", env=settings.app_env, llm_provider=settings.llm_provider)

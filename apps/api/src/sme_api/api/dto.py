@@ -182,6 +182,7 @@ class TodayMetrics(BaseModel):
     open_escalations: int
     tool_call_success_rate_24h: float | None
     conversations_total: int
+    autonomy_rate: float | None = None
 
 
 # ── Errors ────────────────────────────────────────────────────────────────────

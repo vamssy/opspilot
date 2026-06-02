@@ -78,6 +78,16 @@ async def metrics_today(session: AsyncSession = Depends(get_session)) -> TodayMe
     )
     success_rate = (success_calls / total_calls) if total_calls else None
 
+    # Autonomy: share of conversations the agent handles without being paused.
+    paused = await session.scalar(
+        select(func.count())
+        .select_from(Conversation)
+        .where(Conversation.status == "paused_for_human")
+    )
+    autonomy_rate = (
+        round(1 - (paused or 0) / conversations_total, 3) if conversations_total else None
+    )
+
     return TodayMetrics(
         leads_created=leads_created or 0,
         hot_leads=hot_leads or 0,
@@ -88,6 +98,7 @@ async def metrics_today(session: AsyncSession = Depends(get_session)) -> TodayMe
         open_escalations=open_escalations or 0,
         tool_call_success_rate_24h=(round(success_rate, 3) if success_rate is not None else None),
         conversations_total=conversations_total or 0,
+        autonomy_rate=autonomy_rate,
     )
 
 

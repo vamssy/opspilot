@@ -9,6 +9,7 @@ export type TodayMetrics = {
   open_escalations: number;
   tool_call_success_rate_24h: number | null;
   conversations_total: number;
+  autonomy_rate: number | null;
 };
 
 export type Conversation = {
@@ -116,6 +117,66 @@ export type EvalRun = {
   created_at: string;
 };
 
+export type LeadLite = {
+  intent: string;
+  budget_band: string;
+  urgency: string;
+  temperature: string;
+  score: number;
+} | null;
+
+export type QuoteLite = {
+  title: string;
+  line_items: { label: string; amount: number }[];
+  discount_pct: number;
+  valid_days: number;
+  status: string;
+} | null;
+
+export type InboxItem = {
+  id: string;
+  conversation_id: string;
+  kind: "quote" | "escalation";
+  reasonCode: string;
+  reason: string;
+  urgency: string;
+  customer: { name: string; phone: string; area: string };
+  receivedAt: string;
+  lead: LeadLite;
+  quote?: QuoteLite;
+  summary: string;
+  suggested_action?: string | null;
+  trace_id: string | null;
+};
+
+export type LiveConversation = {
+  id: string;
+  customer: { name: string; phone: string; area: string };
+  last: string;
+  status: string;
+  at: string;
+  temp: string;
+};
+
+export type ToolTrace = {
+  name: string;
+  status: string;
+  ms: number | null;
+  requires_approval: boolean;
+  args: Record<string, unknown>;
+  output: Record<string, unknown> | null;
+};
+
+export type ItemDetail = {
+  conversation_id: string;
+  customer: { name: string; phone: string; area: string };
+  lead: LeadLite;
+  transcript: { role: string; t: string; text: string }[];
+  quote: QuoteLite;
+  tools: ToolTrace[];
+  trace_id: string | null;
+};
+
 async function post<T>(path: string, body: unknown): Promise<T> {
   const res = await fetch(`/api${path}`, {
     method: "POST",
@@ -156,6 +217,9 @@ export const api = {
   followups: () => get<FollowUp[]>("/v1/followups?status=scheduled"),
   cancelFollowup: (id: string) => post<FollowUp>(`/v1/followups/${id}/cancel`, {}),
   evals: () => get<EvalRun[]>("/v1/metrics/evals?limit=1"),
+  consoleInbox: () => get<InboxItem[]>("/v1/console/inbox"),
+  consoleLive: () => get<LiveConversation[]>("/v1/console/live"),
+  consoleItem: (conversationId: string) => get<ItemDetail>(`/v1/console/item/${conversationId}`),
   leads: (params: { status?: string; temperature?: string } = {}) => {
     const q = new URLSearchParams();
     if (params.status) q.set("status", params.status);

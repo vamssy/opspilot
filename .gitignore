@@ -22,6 +22,7 @@ out/
 dist/
 npm-debug.log*
 yarn-error.log*
+*.tsbuildinfo
 
 # Docker / data
 pgdata/

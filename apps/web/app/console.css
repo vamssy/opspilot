@@ -1,11 +1,12 @@
-@import url('https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400;1,600;1,700;1,800&display=swap');
 
 /* ============================================================================
-   SME Ops Agent — Operator Console design tokens (ported from the redesign).
+   OpsPilot — Operator Console design tokens (ported from the redesign).
    Theme system via [data-theme] on <html>, density via [data-density].
-   Calm (light/emerald) · Console (dark/terminal) · Editorial (warm/serif)
+   Calm (light/emerald) · Console (dark/terminal) · Editorial (warm/serif) ·
+   Night (cool near-black/electric blue — the OpsPilot product theme).
    The global body rule is scoped to .app so it doesn't affect the marketing
-   landing or the customer chat (which use Tailwind).
+   landing or the customer chat.
    ============================================================================ */
 
 .app, .app *, .app *::before, .app *::after { box-sizing: border-box; }
@@ -145,6 +146,49 @@
   --shadow: 0 1px 2px rgba(60,45,30,.05), 0 14px 32px -18px rgba(60,45,30,.22);
   --shadow-sm: 0 1px 2px rgba(60,45,30,.06);
   --grid-line: rgba(60,45,30,.04);
+  --selected-ring: var(--accent);
+}
+
+/* ── NIGHT — cool near-black, electric blue (the OpsPilot product theme) ──── */
+[data-theme="night"] {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --display-weight: 800;
+  --display-spacing: -0.03em;
+
+  --bg: #0a0b0e;
+  --surface: #131519;
+  --surface-2: #181b20;
+  --surface-3: #20242b;
+  --border: #20242b;
+  --border-strong: #2c323b;
+
+  --text: #f3f5f8;
+  --text-muted: #9aa1ad;
+  --text-faint: #616873;
+
+  --accent: #3d87f5;
+  --accent-strong: #6ba6ff;
+  --accent-weak: rgba(61,135,245,.16);
+  --accent-on: #ffffff;
+
+  --hot: oklch(0.72 0.17 30);
+  --hot-weak: oklch(0.33 0.08 30);
+  --warm: oklch(0.82 0.13 80);
+  --warm-weak: oklch(0.33 0.06 80);
+  --cold: oklch(0.74 0.12 250);
+  --cold-weak: oklch(0.32 0.06 250);
+  --danger: #ff6b6b;
+  --danger-weak: rgba(255,107,107,.14);
+  --ok: #46d39a;
+
+  --radius: 14px;
+  --radius-sm: 9px;
+  --radius-lg: 18px;
+  --shadow: 0 1px 2px rgba(0,0,0,.5), 0 24px 56px -28px rgba(0,0,0,.85);
+  --shadow-sm: 0 1px 2px rgba(0,0,0,.5);
+  --grid-line: rgba(255,255,255,.026);
   --selected-ring: var(--accent);
 }
 

@@ -1,10 +1,11 @@
-# SME AI Operations Agent
+# OpsPilot
 
-A WhatsApp-native AI agent backed by a lightweight CRM for UAE SMEs (real-estate
-brokerages, clinics, tour operators). The agent qualifies inbound leads, persists
-structured records, retrieves answers from a policy/pricing knowledge base, drafts
-quotations, schedules follow-ups, and routes high-stakes actions (large discounts,
-refunds, contract sends) through a **human-in-the-loop approval queue**.
+**OpsPilot** is an AI customer operations agent for SMEs (real-estate brokerages,
+clinics, tour operators) backed by a lightweight CRM. Over a messaging channel it
+qualifies inbound leads, persists structured records, retrieves answers from a
+policy/pricing knowledge base, drafts quotations, schedules follow-ups, and routes
+high-stakes actions (large discounts, refunds, contract sends) through a
+**human-in-the-loop approval queue**.
 
 This repository is a portfolio implementation built from
 [`sme-ai-ops-agent-prd.md`](./sme-ai-ops-agent-prd.md), scoped to the
@@ -30,7 +31,7 @@ high-signal core: a **LangGraph agent loop**, **typed (Pydantic) tool-calling**,
 ```
 apps/
   api/        FastAPI backend: agent orchestrator + dashboard API (Python)
-  web/        Next.js + Tailwind: WhatsApp-style chat + operator dashboard
+  web/        Next.js + Tailwind: messaging-style customer chat + operator console
 packages/
   schemas/    Shared Pydantic schemas — single source of truth for tool I/O
 ```
@@ -72,7 +73,7 @@ make eval                                # run the evaluation set + metrics gate
 ```
 
 Open <http://localhost:3000> for the landing page and `/chat` for the
-WhatsApp-style placeholder.
+messaging-style customer chat (wired live to the agent over WebSocket).
 
 ### Using a real model
 

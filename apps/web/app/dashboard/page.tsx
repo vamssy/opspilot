@@ -37,7 +37,7 @@ function quoteMath(items: { amount: number }[], discountPct: number) {
 
 export default function Console() {
   const [view, setView] = useState<"inbox" | "live" | "evals">("inbox");
-  const [theme, setTheme] = useState("calm");
+  const [theme, setTheme] = useState("night");
   const [items, setItems] = useState<InboxItem[]>([]);
   const [selId, setSelId] = useState<string | null>(null);
   const [filter, setFilter] = useState("all");
@@ -92,7 +92,7 @@ export default function Console() {
   return (
     <div className="app">
       <nav className="rail">
-        <div className="logo">S</div>
+        <div className="logo" style={{ fontStyle: "italic" }}>O</div>
         {NAV.map((n) => (
           <button key={n.id} className={"rail-btn" + (view === n.id ? " active" : "")} onClick={() => setView(n.id)} title={n.id}>
             <Icon name={n.icon} />
@@ -112,7 +112,7 @@ export default function Console() {
           </div>
           <div className="grow" />
           <div className="theme-seg">
-            {["calm", "console", "editorial"].map((th) => (
+            {["night", "calm", "console", "editorial"].map((th) => (
               <button key={th} className={theme === th ? "on" : ""} onClick={() => setTheme(th)}>{th}</button>
             ))}
           </div>
@@ -255,7 +255,10 @@ function Detail({ item, onResolve }: { item: InboxItem; onResolve: (id: string) 
 
   const isQuote = item.kind === "quote";
   const q = item.quote ? quoteMath(item.quote.line_items, item.quote.discount_pct) : null;
-  const turns = deriveTurns(item, detail);
+  // Prefer the REAL persisted per-node trace; fall back to the labelled
+  // reconstruction only for conversations recorded before trace persistence.
+  const live = detail?.trace && detail.trace.steps.length > 0 ? detail.trace : null;
+  const turns: Turn[] = live ? live.steps : deriveTurns(item, detail);
 
   return (
     <div className="detail">
@@ -329,7 +332,8 @@ function Detail({ item, onResolve }: { item: InboxItem; onResolve: (id: string) 
           <div>
             <div className="panel">
               <div className="panel-h"><Icon name="route" className="ic" /><span className="t">Agent reasoning · LangGraph</span><span className="grow" />
-                <span className="mono" style={{ fontSize: 10.5, color: "var(--text-faint)" }}>reconstructed from trace</span></div>
+                <span className="mono" style={{ fontSize: 10.5, color: live ? "var(--ok, #3aa76d)" : "var(--text-faint)" }}>
+                  {live ? `live trace · ${live.total_ms ?? 0}ms` : "reconstructed from trace"}</span></div>
               <div className="panel-b"><div className="flow">
                 {turns.map((t, i) => (
                   <div key={i} className={"step" + (t.blocked ? " blocked" : "")}>
@@ -383,7 +387,7 @@ function deriveTurns(item: InboxItem, detail: ItemDetail | null): Turn[] {
     : [];
   const actMs = tools.reduce((s, t) => s + (t.ms || 0), 0) || null;
   const turns: Turn[] = [
-    { node: "ingest", label: "Ingest", detail: "Inbound WhatsApp message linked to the conversation." },
+    { node: "ingest", label: "Ingest", detail: "Inbound message linked to the conversation." },
   ];
   if (item.lead) {
     turns.push({ node: "classify", label: "Classify intent", detail: `intent=${item.lead.intent} · budget=${item.lead.budget_band} · urgency=${item.lead.urgency}` });

@@ -1,4 +1,4 @@
-# SME AI Operations Agent — dev commands.
+# OpsPilot — dev commands.
 # Python deps live in a single repo-root virtualenv (.venv) shared by the
 # schemas package and the API.
 

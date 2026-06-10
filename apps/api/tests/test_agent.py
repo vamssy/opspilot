@@ -9,6 +9,7 @@ from sqlalchemy import func, select
 
 from sme_api.agent import run_agent_turn
 from sme_api.db.models import EscalationEvent, Lead, Quote, ToolCallLog
+from sme_api.repositories import agent_turns as turn_repo
 
 
 async def _new_conversation(client, phone: str) -> uuid.UUID:
@@ -87,3 +88,50 @@ async def test_every_turn_logs_tool_calls_for_replay(client, db):
     tc = await client.get(f"/api/v1/conversations/{conv}/tool-calls")
     assert tc.status_code == 200
     assert all("trace_id" in c for c in tc.json())
+
+
+@pytest.mark.asyncio
+async def test_turn_persists_real_per_node_trace(client, db):
+    """Each turn records a real, timed AgentTurnLog — the source of truth that
+    makes the console reasoning panel a live trace, not a reconstruction."""
+    conv = await _new_conversation(client, "0501110007")
+    res = await run_agent_turn(conv, "Hi, looking to rent a 2BR in Marina under 150k per year")
+
+    turn = await turn_repo.latest_for_conversation(db, conv)
+    assert turn is not None
+    assert str(turn.turn_id) == res.turn_id
+    assert turn.trace_id == res.trace_id
+
+    nodes = [s["node"] for s in turn.steps]
+    # A healthy enquiry runs the full grounded path.
+    for expected in ("classify", "retrieve", "plan", "guard", "finalize"):
+        assert expected in nodes, f"{expected} missing from {nodes}"
+
+    # Real, not reconstructed: intent + confidence come from the planner.
+    assert turn.intent == "enquiry"
+    assert turn.confidence is not None and 0.0 <= float(turn.confidence) <= 1.0
+    # total_ms is the sum of measured per-node durations.
+    assert turn.total_ms == sum(int(s["ms"]) for s in turn.steps)
+    # Every step carries a label + human-readable detail for the panel.
+    assert all(s.get("label") and s.get("detail") for s in turn.steps)
+    # The grounding step records which KB sources it cited.
+    retrieve = next(s for s in turn.steps if s["node"] == "retrieve")
+    assert "cites" in retrieve["meta"]
+
+
+@pytest.mark.asyncio
+async def test_escalation_trace_marks_guard_blocked(client, db):
+    """An escalating turn records the guard hold in the persisted trace, so the
+    console can show *where* the agent was stopped — enforced as code."""
+    conv = await _new_conversation(client, "0501110008")
+    await run_agent_turn(conv, "I want to speak to a human please")
+
+    turn = await turn_repo.latest_for_conversation(db, conv)
+    assert turn is not None and turn.escalated is True
+    assert turn.escalation_reason  # a reason code is recorded
+    # The guard step is the one that held the turn.
+    guard = next(s for s in turn.steps if s["node"] == "guard")
+    assert guard["status"] == "blocked"
+    assert guard["meta"]["escalate"] is True
+    # And the escalate node ran.
+    assert any(s["node"] == "escalate" for s in turn.steps)

@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from ..db.base import get_sessionmaker
 from ..llm import get_llm_client
 from ..observability import new_trace_id
+from ..repositories import agent_turns as turn_repo
 from ..repositories import conversations as conv_repo
 from ..repositories import customers as cust_repo
 from ..repositories import followups as fu_repo
@@ -116,6 +117,19 @@ async def run_agent_turn(conversation_id: uuid.UUID, inbound_text: str) -> TurnR
                 message_type=msg_type,
                 trace_id=trace_id,
             )
+
+        # Persist the real per-node LangGraph trace for this turn (FR-DASH-4).
+        await turn_repo.record(
+            s,
+            conversation_id=conversation_id,
+            turn_id=turn_id,
+            trace_id=trace_id,
+            intent=final.get("intent"),
+            confidence=final.get("confidence"),
+            escalated=escalated,
+            escalation_reason=final.get("escalation_reason"),
+            steps=final.get("trace_steps", []),
+        )
         await s.commit()
 
         tool_calls = [

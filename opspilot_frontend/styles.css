@@ -1,0 +1,198 @@
+/* ============================================================================
+   OpsPilot — Operator Console
+   Theme system: 3 directions via [data-theme], density via [data-density].
+   Calm (light/airy/emerald) · Console (dark/dense/terminal) · Editorial (warm/serif)
+   ============================================================================ */
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  font-family: var(--font-sans);
+  background: var(--bg);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+::selection { background: var(--accent-weak); }
+
+/* ── CALM — default (light, warm-neutral, emerald) ───────────────────────── */
+:root, [data-theme="calm"] {
+  --font-sans: "Hanken Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --font-display: "Hanken Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --display-weight: 700;
+  --display-spacing: -0.02em;
+
+  --bg: #f6f7f5;
+  --surface: #ffffff;
+  --surface-2: #f7f8f6;
+  --surface-3: #eef1ee;
+  --border: #e6e8e4;
+  --border-strong: #d6d9d3;
+
+  --text: #1c2420;
+  --text-muted: #5d6660;
+  --text-faint: #97a09a;
+
+  --accent: oklch(0.62 0.12 162);
+  --accent-strong: oklch(0.54 0.13 162);
+  --accent-weak: oklch(0.95 0.04 162);
+  --accent-on: #ffffff;
+
+  --hot: oklch(0.64 0.15 35);
+  --hot-weak: oklch(0.95 0.04 40);
+  --warm: oklch(0.7 0.12 70);
+  --warm-weak: oklch(0.95 0.04 75);
+  --cold: oklch(0.66 0.08 235);
+  --cold-weak: oklch(0.95 0.03 235);
+  --danger: oklch(0.58 0.16 25);
+  --danger-weak: oklch(0.95 0.04 28);
+  --ok: oklch(0.62 0.12 162);
+
+  --radius: 14px;
+  --radius-sm: 9px;
+  --radius-lg: 20px;
+  --shadow: 0 1px 2px rgba(20,30,24,.04), 0 12px 28px -16px rgba(20,30,24,.18);
+  --shadow-sm: 0 1px 2px rgba(20,30,24,.05);
+  --grid-line: rgba(20,30,24,.035);
+  --selected-ring: var(--accent);
+}
+
+/* ── CONSOLE — dark, dense, terminal/observability energy ────────────────── */
+[data-theme="console"] {
+  --font-sans: "Hanken Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --font-display: "JetBrains Mono", ui-monospace, monospace;
+  --display-weight: 600;
+  --display-spacing: -0.01em;
+
+  --bg: #0c0f0e;
+  --surface: #14181a;
+  --surface-2: #181d1f;
+  --surface-3: #1f262a;
+  --border: #232b2e;
+  --border-strong: #2f393d;
+
+  --text: #dde5e2;
+  --text-muted: #8b9692;
+  --text-faint: #5e6b67;
+
+  --accent: oklch(0.78 0.16 158);
+  --accent-strong: oklch(0.84 0.17 158);
+  --accent-weak: oklch(0.32 0.06 162);
+  --accent-on: #07120d;
+
+  --hot: oklch(0.74 0.16 38);
+  --hot-weak: oklch(0.34 0.07 38);
+  --warm: oklch(0.82 0.14 80);
+  --warm-weak: oklch(0.34 0.06 80);
+  --cold: oklch(0.74 0.1 230);
+  --cold-weak: oklch(0.33 0.05 230);
+  --danger: oklch(0.7 0.16 25);
+  --danger-weak: oklch(0.33 0.08 25);
+  --ok: oklch(0.78 0.16 158);
+
+  --radius: 10px;
+  --radius-sm: 7px;
+  --radius-lg: 14px;
+  --shadow: 0 1px 2px rgba(0,0,0,.4), 0 18px 40px -20px rgba(0,0,0,.7);
+  --shadow-sm: 0 1px 2px rgba(0,0,0,.3);
+  --grid-line: rgba(255,255,255,.025);
+  --selected-ring: var(--accent);
+}
+
+/* ── EDITORIAL — warm paper, serif display, refined ──────────────────────── */
+[data-theme="editorial"] {
+  --font-sans: "Hanken Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --font-display: "Newsreader", Georgia, serif;
+  --display-weight: 500;
+  --display-spacing: -0.01em;
+
+  --bg: #f3efe7;
+  --surface: #fbf9f4;
+  --surface-2: #f4f0e8;
+  --surface-3: #ece6da;
+  --border: #e2dbcc;
+  --border-strong: #d3cab6;
+
+  --text: #2a2520;
+  --text-muted: #6b6155;
+  --text-faint: #a39888;
+
+  --accent: oklch(0.56 0.12 47);
+  --accent-strong: oklch(0.48 0.13 45);
+  --accent-weak: oklch(0.93 0.04 60);
+  --accent-on: #fbf9f4;
+
+  --hot: oklch(0.56 0.15 32);
+  --hot-weak: oklch(0.93 0.04 40);
+  --warm: oklch(0.62 0.11 68);
+  --warm-weak: oklch(0.93 0.04 70);
+  --cold: oklch(0.55 0.07 235);
+  --cold-weak: oklch(0.92 0.03 235);
+  --danger: oklch(0.52 0.16 27);
+  --danger-weak: oklch(0.93 0.04 30);
+  --ok: oklch(0.52 0.1 150);
+
+  --radius: 6px;
+  --radius-sm: 4px;
+  --radius-lg: 10px;
+  --shadow: 0 1px 2px rgba(60,45,30,.05), 0 14px 32px -18px rgba(60,45,30,.22);
+  --shadow-sm: 0 1px 2px rgba(60,45,30,.06);
+  --grid-line: rgba(60,45,30,.04);
+  --selected-ring: var(--accent);
+}
+
+/* ── NIGHT — fixed product theme (cool near-black, electric blue) — matches landing ── */
+[data-theme="night"] {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --display-weight: 800;
+  --display-spacing: -0.03em;
+
+  --bg: #0a0b0e;
+  --surface: #131519;
+  --surface-2: #181b20;
+  --surface-3: #20242b;
+  --border: #20242b;
+  --border-strong: #2c323b;
+
+  --text: #f3f5f8;
+  --text-muted: #9aa1ad;
+  --text-faint: #616873;
+
+  --accent: #3d87f5;
+  --accent-strong: #6ba6ff;
+  --accent-weak: rgba(61,135,245,.16);
+  --accent-on: #ffffff;
+
+  --hot: oklch(0.72 0.17 30);
+  --hot-weak: oklch(0.33 0.08 30);
+  --warm: oklch(0.82 0.13 80);
+  --warm-weak: oklch(0.33 0.06 80);
+  --cold: oklch(0.74 0.12 250);
+  --cold-weak: oklch(0.32 0.06 250);
+  --danger: #ff6b6b;
+  --danger-weak: rgba(255,107,107,.14);
+  --ok: #46d39a;
+
+  --radius: 14px;
+  --radius-sm: 9px;
+  --radius-lg: 18px;
+  --shadow: 0 1px 2px rgba(0,0,0,.5), 0 24px 56px -28px rgba(0,0,0,.85);
+  --shadow-sm: 0 1px 2px rgba(0,0,0,.5);
+  --grid-line: rgba(255,255,255,.026);
+  --selected-ring: var(--accent);
+}
+
+/* ── Density ─────────────────────────────────────────────────────────────── */
+:root { --row-pad: 13px; --gap: 16px; --pad: 18px; --fs: 14px; --row-gap: 8px; }
+[data-density="compact"] { --row-pad: 9px; --gap: 11px; --pad: 13px; --fs: 13px; --row-gap: 5px; }
+[data-density="comfy"]   { --row-pad: 17px; --gap: 20px; --pad: 24px; --fs: 15px; --row-gap: 11px; }
+
+/* scrollbars */
+*::-webkit-scrollbar { width: 10px; height: 10px; }
+*::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 20px; border: 3px solid transparent; background-clip: padding-box; }
+*::-webkit-scrollbar-thumb:hover { background: var(--text-faint); background-clip: padding-box; }

@@ -107,8 +107,6 @@ async def test_followup_scheduler_dispatches_due(client, db):
         urgency="this_week",
         source="property_finder",
     )
-    # Schedule in the past so it's immediately due (repo bypasses the future-only
-    # validator that guards the tool input).
     fu, _ = await fu_repo.create(
         db,
         lead_id=lead.id,
@@ -119,6 +117,10 @@ async def test_followup_scheduler_dispatches_due(client, db):
         template_vars={"name": "Sara"},
         reason="re-engage",
     )
+    # Force the schedule into the past *after* create. create() applies the DND
+    # shift (21:00–08:00 GST → next 08:00), which would otherwise push this into
+    # the future and make the test flaky depending on the wall-clock hour.
+    fu.scheduled_at = datetime.now(timezone.utc) - timedelta(minutes=5)
     await db.commit()
 
     sent = await dispatch_due_once()

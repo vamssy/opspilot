@@ -3,7 +3,7 @@
 The portfolio-lean stand-in for Celery beat: a background asyncio loop that polls
 for due follow-ups and dispatches them. DND-window shifting already happened at
 schedule time (followups repo); here we render the templated message, deliver it
-to the conversation (simulated WhatsApp/email), mark it dispatched, and broadcast
+to the conversation (simulated messaging/email), mark it dispatched, and broadcast
 it live. Opted-out customers are skipped.
 """
 

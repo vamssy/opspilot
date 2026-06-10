@@ -12,6 +12,7 @@ shared session), which is what makes the turn replayable from tool_call_logs.
 from __future__ import annotations
 
 import json
+import time
 import uuid
 from datetime import datetime, timezone
 
@@ -32,6 +33,17 @@ from .state import AgentState
 MAX_TOOL_CALLS_PER_TURN = 10  # PRD §5.3 rate limit
 HANDOFF_NOTICE = "Thanks — a member of our team will follow up with you shortly."
 
+# Human-readable labels for the persisted trace (one per LangGraph node).
+_NODE_LABELS = {
+    "classify": "Classify intent",
+    "retrieve": "Retrieve (RAG)",
+    "plan": "Plan",
+    "guard": "Guard",
+    "tool_dispatch": "Act · tool dispatch",
+    "escalate": "Escalate",
+    "finalize": "Finalize",
+}
+
 
 class AgentGraph:
     """Builds and runs the per-turn state machine. One instance per turn (it holds
@@ -45,13 +57,15 @@ class AgentGraph:
 
     def _build(self):
         g = StateGraph(AgentState)
-        g.add_node("classify", self.classify)
-        g.add_node("retrieve", self.retrieve)
-        g.add_node("plan", self.plan)
-        g.add_node("guard", self.guard)
-        g.add_node("tool_dispatch", self.tool_dispatch)
-        g.add_node("escalate", self.escalate)
-        g.add_node("finalize", self.finalize)
+        # Each node is wrapped in a timer that records its real duration + the
+        # facts it produced into state["trace_steps"] (persisted to agent_turns).
+        g.add_node("classify", self._traced("classify", self.classify))
+        g.add_node("retrieve", self._traced("retrieve", self.retrieve))
+        g.add_node("plan", self._traced("plan", self.plan))
+        g.add_node("guard", self._traced("guard", self.guard))
+        g.add_node("tool_dispatch", self._traced("tool_dispatch", self.tool_dispatch))
+        g.add_node("escalate", self._traced("escalate", self.escalate))
+        g.add_node("finalize", self._traced("finalize", self.finalize))
 
         g.set_entry_point("classify")
         g.add_conditional_edges(
@@ -66,6 +80,99 @@ class AgentGraph:
         g.add_edge("escalate", "finalize")
         g.add_edge("finalize", END)
         return g.compile()
+
+    # ── trace capture ───────────────────────────────────────────────────────
+
+    def _traced(self, name: str, fn):
+        """Wrap a node so each invocation records a real, timed trace step. The
+        step is appended via the operator.add reducer on state["trace_steps"]."""
+
+        async def wrapped(state: AgentState) -> dict:
+            t0 = time.monotonic()
+            result = await fn(state) or {}
+            ms = int((time.monotonic() - t0) * 1000)
+            step = self._build_step(name, ms, state, result)
+            return {**result, "trace_steps": [step]}
+
+        return wrapped
+
+    @staticmethod
+    def _build_step(node: str, ms: int, state: AgentState, result: dict) -> dict:
+        """Distill the node's real outcome into a persisted step record. Reads the
+        node's freshly-returned ``result`` first, falling back to prior ``state``."""
+        label = _NODE_LABELS.get(node, node)
+        status, detail, meta = "ok", "", {}
+
+        if node == "classify":
+            intent = result.get("intent")
+            if result.get("early_exit"):
+                status = "blocked" if intent == "spam" else "ok"
+                detail = f"Early exit · {intent}."
+                meta["intent"] = intent
+            else:
+                detail = "Inbound linked; not opt-out/spam — proceed to retrieval."
+        elif node == "retrieve":
+            chunks = result.get("kb_chunks", [])
+            cites = sorted({c.get("source") for c in chunks if c.get("source")})
+            detail = (
+                f"Grounded on {len(chunks)} KB snippet(s)."
+                if chunks
+                else "No KB match; planner answers without grounding."
+            )
+            meta.update(cites=cites, chunks=len(chunks))
+        elif node == "plan":
+            turn = result.get("turn")
+            if turn is None:
+                status = "error"
+                detail = "Planner failed to emit a valid turn → escalate."
+            else:
+                conf = float(turn.confidence)
+                detail = (
+                    f"intent={turn.intent} · confidence={conf:.2f} · "
+                    f"{len(turn.tool_calls)} tool call(s)."
+                )
+                meta.update(
+                    confidence=round(conf, 3),
+                    intent=turn.intent,
+                    tool_calls=[c.tool_name for c in turn.tool_calls],
+                )
+        elif node == "guard":
+            escalate = bool(result.get("escalate"))
+            reason = result.get("escalation_reason")
+            if escalate:
+                status = "blocked"
+                detail = f"Held: {(reason or 'policy').replace('_', ' ')} → human review."
+            else:
+                detail = "Passed — no policy violation. Enforced as code; the LLM cannot override."
+            meta.update(escalate=escalate, reason=reason)
+        elif node == "tool_dispatch":
+            results = result.get("tool_results", [])
+            held = any(
+                isinstance(r.output, dict) and r.output.get("requires_approval") for r in results
+            )
+            status = "blocked" if held else "ok"
+            detail = (
+                ", ".join(f"{r.tool_name}={r.status}" for r in results) or "no tool calls"
+            )
+            meta["tools"] = [{"name": r.tool_name, "status": r.status} for r in results]
+        elif node == "escalate":
+            reason = state.get("escalation_reason") or result.get("escalation_reason")
+            status = "blocked"
+            detail = f"handoff_to_human · {(reason or 'low_confidence').replace('_', ' ')}."
+            meta["reason"] = reason
+        elif node == "finalize":
+            mt = result.get("final_message_type") or state.get("final_message_type") or "text"
+            detail = f"Outbound persisted · {mt}."
+            meta["message_type"] = mt
+
+        return {
+            "node": node,
+            "label": label,
+            "ms": ms,
+            "status": status,
+            "detail": detail,
+            "meta": meta,
+        }
 
     # ── nodes ──────────────────────────────────────────────────────────────
 
@@ -157,7 +264,7 @@ class AgentGraph:
             conversation_id=uuid.UUID(state["conversation_id"]),
             generated_at=datetime.now(timezone.utc),
         )
-        return {"turn": turn, "intent": turn.intent}
+        return {"turn": turn, "intent": turn.intent, "confidence": turn.confidence}
 
     async def guard(self, state: AgentState) -> dict:
         turn = state.get("turn")

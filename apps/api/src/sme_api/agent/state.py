@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from typing import Any, TypedDict
+import operator
+from typing import Annotated, Any, TypedDict
 
 from sme_schemas import AgentTurn
 
@@ -23,9 +24,15 @@ class AgentState(TypedDict, total=False):
     trace_id: str
     turn_id: str
 
+    # ── per-node trace (real LangGraph trace, persisted to agent_turns) ──
+    # operator.add reducer: each node appends its own step, so a replan loop
+    # honestly records two `plan` steps rather than overwriting.
+    trace_steps: Annotated[list[dict], operator.add]
+
     # ── working state ──
     turn: AgentTurn | None
     intent: str
+    confidence: float
     escalate: bool
     escalation_reason: str | None
     guard_summary: str | None

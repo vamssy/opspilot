@@ -40,7 +40,7 @@ Do the three steps in order. Each says exactly what to click and what to copy.
 ## 2. Backend — Railway (~$5/mo)
 
 1. Go to <https://railway.app> → **Login** with GitHub.
-2. **New Project → Deploy from GitHub repo** → pick `vamssy/sme-ops-agent`.
+2. **New Project → Deploy from GitHub repo** → pick `vamssy/opspilot`.
    (Authorize Railway to see the repo if prompted.)
 3. Railway reads `railway.json` and builds with `apps/api/Dockerfile`. The first
    build takes a few minutes.
@@ -53,7 +53,7 @@ Do the three steps in order. Each says exactly what to click and what to copy.
    | `CORS_ORIGINS` | `*` *(temporary — we tighten it in step 3.5)* |
    *(`PORT` is provided by Railway automatically — don't set it.)*
 5. **Settings → Networking → Generate Domain**. You'll get a URL like
-   `https://sme-ops-agent-production.up.railway.app`.
+   `https://opspilot-production.up.railway.app`.
 6. Visit `https://<that-domain>/health` — you should see
    `{"status":"ok",...,"llm_provider":"mock"}`. On first boot it runs migrations
    and seeds the KB + demo data.
@@ -65,7 +65,7 @@ Do the three steps in order. Each says exactly what to click and what to copy.
 ## 3. Frontend — Vercel (free)
 
 1. Go to <https://vercel.com> → **Sign up** with GitHub → **Add New… → Project**
-   → import `vamssy/sme-ops-agent`.
+   → import `vamssy/opspilot`.
 2. **Root Directory:** click **Edit** and set it to `apps/web`.
 3. Framework preset should auto-detect **Next.js**. Leave build settings default.
 4. **Environment Variables** — add two (Production):
@@ -73,9 +73,9 @@ Do the three steps in order. Each says exactly what to click and what to copy.
    | --- | --- |
    | `API_BASE_URL` | `https://<your-railway-domain>` |
    | `NEXT_PUBLIC_WS_URL` | `wss://<your-railway-domain>` (note: `wss`, not `https`) |
-5. **Deploy.** You'll get a URL like `https://sme-ops-agent.vercel.app`.
+5. **Deploy.** You'll get a URL like `https://opspilot.vercel.app`.
 6. Go **back to Railway → Variables** and set `CORS_ORIGINS` to your exact Vercel
-   URL (e.g. `https://sme-ops-agent.vercel.app`), then redeploy the backend.
+   URL (e.g. `https://opspilot.vercel.app`), then redeploy the backend.
 
 ---
 

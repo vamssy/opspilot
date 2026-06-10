@@ -35,7 +35,7 @@ function Ticks() {
 }
 
 export default function Chat() {
-  const [theme, setTheme] = useState("calm");
+  const [theme, setTheme] = useState("night");
   const [messages, setMessages] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
   const [typing, setTyping] = useState(false);
@@ -83,17 +83,17 @@ export default function Chat() {
   return (
     <div className="cp">
       <div className="stage-top">
-        <Link className="brand" href="/"><span className="logo">S</span><span className="nm">SME Ops Agent</span></Link>
+        <Link className="brand" href="/"><span className="logo">O</span><span className="nm">OpsPilot</span></Link>
         <span className="grow" />
-        <div className="theme-sw" role="group" aria-label="Theme">
-          {["calm", "console", "editorial"].map((th) => (
-            <button key={th} className={`sw-${th}`} aria-pressed={theme === th} title={th} onClick={() => setTheme(th)} />
+        <div className="theme-seg" role="group" aria-label="Theme">
+          {["night", "calm", "console", "editorial"].map((th) => (
+            <button key={th} className={theme === th ? "on" : ""} aria-pressed={theme === th} onClick={() => setTheme(th)}>{th}</button>
           ))}
         </div>
         <Link href="/dashboard" style={{ marginLeft: 12 }}>Operator console →</Link>
       </div>
 
-      <IOSDevice dark={theme === "console"}>
+      <IOSDevice dark={theme === "console" || theme === "night"}>
         <div className="chat-root">
           <div className="chat-hd">
             <span className="back"><Icon name="chevron" style={{ transform: "rotate(180deg)" }} /></span>
@@ -127,7 +127,7 @@ export default function Chat() {
       </IOSDevice>
 
       <div className="stage-cap">
-        Customer-facing WhatsApp agent — wired live to the real LangGraph agent over WebSocket. It qualifies, grounds
+        Customer-facing agent channel — wired live to the real LangGraph agent over WebSocket. It qualifies, grounds
         answers in the knowledge base, drafts quotes, and routes discounts through <span className="mono">human-in-the-loop</span> approval.
       </div>
     </div>
@@ -136,6 +136,8 @@ export default function Chat() {
 
 function Bubble({ m }: { m: Msg }) {
   const mine = m.direction === "inbound";
+  const time = new Date(m.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
   if (m.message_type === "system_notice") {
     return (
       <div className="notice hold">
@@ -144,16 +146,24 @@ function Bubble({ m }: { m: Msg }) {
       </div>
     );
   }
-  const isQuote = m.message_type === "quote_card";
+
+  // A delivered quote renders as a dedicated card (chrome around the rendered
+  // quotation text the backend sends).
+  if (m.message_type === "quote_card") {
+    return (
+      <div className="qc">
+        <div className="qc-h"><Icon name="file" /><span className="t">Quotation</span><span className="v">JLT Brokerage</span></div>
+        <div className="qc-b"><div className="qc-text">{m.content}</div></div>
+        <div className="qc-time">{time}</div>
+      </div>
+    );
+  }
+
   return (
     <div className={"row " + (mine ? "me" : "agent")}>
       <div className={"msg " + (mine ? "me" : "agent")}>
-        {isQuote && <div className="qlabel">Quotation</div>}
         <div>{m.content}</div>
-        <div className="time">
-          {new Date(m.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-          {mine && <Ticks />}
-        </div>
+        <div className="time">{time}{mine && <Ticks />}</div>
       </div>
     </div>
   );

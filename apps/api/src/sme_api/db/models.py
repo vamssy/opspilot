@@ -152,6 +152,33 @@ class ToolCallLog(UUIDMixin, TimestampMixin, Base):
     __table_args__ = (Index("ix_toolcalls_conv_created", "conversation_id", "created_at"),)
 
 
+class AgentTurnLog(UUIDMixin, TimestampMixin, Base):
+    """The real per-turn LangGraph trace (PRD §5.1, §8.4, FR-DASH-4).
+
+    One row per agent turn. ``steps`` is the ordered list of nodes that actually
+    executed this turn — each with its measured duration and the facts it produced
+    (classify→intent, retrieve→KB cites, plan→confidence, guard→decision,
+    tool_dispatch→tool statuses). This is what makes the console's reasoning panel
+    a *live* trace rather than a client-side reconstruction.
+    """
+
+    __tablename__ = "agent_turns"
+
+    conversation_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("conversations.id"), nullable=False
+    )
+    turn_id: Mapped[uuid.UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False)
+    trace_id: Mapped[str] = mapped_column(Text, nullable=False)
+    intent: Mapped[str | None] = mapped_column(String(20))
+    confidence: Mapped[Decimal | None] = mapped_column(Numeric(3, 2))
+    escalated: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    escalation_reason: Mapped[str | None] = mapped_column(String(40))
+    total_ms: Mapped[int | None] = mapped_column(Integer)
+    steps: Mapped[list] = mapped_column(JSONB, nullable=False)
+
+    __table_args__ = (Index("ix_agent_turns_conv_created", "conversation_id", "created_at"),)
+
+
 class Quote(UUIDMixin, TimestampMixin, Base):
     __tablename__ = "quotes"
 

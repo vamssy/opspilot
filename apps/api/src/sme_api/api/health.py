@@ -50,7 +50,7 @@ async def llm_ping() -> LLMPingResponse:
     trace_id = new_trace_id()
     with span("llm.ping", trace_id=trace_id, provider=client.name):
         text, usage = await client.generate_text(
-            system="You are a helpful WhatsApp assistant for a Dubai SME.",
+            system="You are a helpful messaging assistant for a Dubai SME.",
             messages=[LLMMessage(role="user", content="Hello!")],
         )
     return LLMPingResponse(

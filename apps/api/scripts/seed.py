@@ -10,13 +10,21 @@ quote so the dashboard tiles and metrics render non-trivially.
 from __future__ import annotations
 
 import asyncio
-from datetime import date, datetime, timedelta, timezone
-from decimal import Decimal
+import os
 
-from sqlalchemy import text
+# Seed deterministically regardless of the configured runtime provider: the
+# flagship conversation below is driven through the real agent loop, and we want
+# the mock LLM (no API key, no rate limit, reproducible) for that.
+os.environ["LLM_PROVIDER"] = "mock"
 
-from sme_api.db.base import get_sessionmaker
-from sme_api.db.models import (
+from datetime import date, datetime, timedelta, timezone  # noqa: E402
+from decimal import Decimal  # noqa: E402
+
+from sqlalchemy import text  # noqa: E402
+
+from sme_api.agent import run_agent_turn  # noqa: E402
+from sme_api.db.base import get_sessionmaker  # noqa: E402
+from sme_api.db.models import (  # noqa: E402
     Conversation,
     Customer,
     EscalationEvent,
@@ -25,6 +33,8 @@ from sme_api.db.models import (
     Quote,
     User,
 )
+from sme_api.repositories import conversations as conv_repo  # noqa: E402
+from sme_api.repositories import customers as cust_repo  # noqa: E402
 
 NOW = datetime.now(timezone.utc)
 
@@ -61,8 +71,8 @@ async def main() -> None:
         await s.execute(
             text(
                 "TRUNCATE customers, conversations, messages, leads, quotes, "
-                "followups, escalation_events, tool_call_logs, audit_logs, users "
-                "RESTART IDENTITY CASCADE"
+                "followups, escalation_events, tool_call_logs, agent_turns, "
+                "audit_logs, users RESTART IDENTITY CASCADE"
             )
         )
 
@@ -181,9 +191,32 @@ async def main() -> None:
 
         await s.commit()
 
+    # ── Flagship conversation: driven through the REAL agent loop ──────────
+    # Everything above is static fixture data. This one conversation runs the
+    # actual LangGraph agent on the mock LLM, so it carries a genuine persisted
+    # per-node trace (agent_turns) — the console shows it as a *live* trace, not
+    # a reconstruction. It produces a real lead + a real discount quote held for
+    # approval, making it the headline inbox item.
+    async with sm() as s:
+        flagship = await cust_repo.upsert_by_phone(
+            s, phone="+971500009000", name="Mariam Yousef"
+        )
+        flagship.preferred_area = "Dubai Marina"
+        conv = await conv_repo.create(s, customer_id=flagship.id, channel="web")
+        flagship_conv_id = conv.id
+        await s.commit()
+
+    for msg in (
+        "Hi, looking to rent a 2BR in Marina under 150k per year",
+        "My name is Mariam Yousef",
+        "Can I get a quote for the Marina unit with a discount?",
+    ):
+        await run_agent_turn(flagship_conv_id, msg)
+
     print(
         f"Seeded: {len(CUSTOMERS)} customers, 20 conversations, "
-        f"{msg_count} messages, plus leads, escalations and 1 quote."
+        f"{msg_count} messages, plus leads, escalations and 1 quote — "
+        "and 1 flagship conversation with a real persisted agent trace."
     )
 
 

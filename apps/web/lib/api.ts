@@ -167,6 +167,24 @@ export type ToolTrace = {
   output: Record<string, unknown> | null;
 };
 
+export type TraceStep = {
+  node: string;
+  label: string;
+  ms: number | null;
+  status: string;
+  detail: string;
+  blocked: boolean;
+  cites: string[];
+};
+
+export type AgentTrace = {
+  steps: TraceStep[];
+  total_ms: number | null;
+  intent: string | null;
+  confidence: number | null;
+  escalated: boolean;
+} | null;
+
 export type ItemDetail = {
   conversation_id: string;
   customer: { name: string; phone: string; area: string };
@@ -174,6 +192,7 @@ export type ItemDetail = {
   transcript: { role: string; t: string; text: string }[];
   quote: QuoteLite;
   tools: ToolTrace[];
+  trace: AgentTrace;
   trace_id: string | null;
 };
 

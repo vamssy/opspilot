@@ -10,7 +10,7 @@ const NAV = [
   { href: "/dashboard", label: "Dashboard", icon: Gauge },
   { href: "/chat", label: "Chat surface", icon: MessageSquare },
   { href: "http://localhost:8000/docs", label: "API docs", icon: Code2, external: true },
-  { href: "https://github.com/vamssy/sme-ops-agent", label: "GitHub", icon: Github, external: true },
+  { href: "https://github.com/vamssy/opspilot", label: "GitHub", icon: Github, external: true },
 ];
 
 export function AppShell({ title, subtitle, children, right }: {
@@ -29,7 +29,7 @@ export function AppShell({ title, subtitle, children, right }: {
             <Bot size={18} />
           </div>
           <div className="leading-tight">
-            <div className="text-sm font-semibold">SME Ops Agent</div>
+            <div className="text-sm font-semibold">OpsPilot</div>
             <div className="text-[11px] text-slate-400">JLT Brokerage</div>
           </div>
         </div>

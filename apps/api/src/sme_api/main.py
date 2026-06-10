@@ -58,9 +58,10 @@ def create_app() -> FastAPI:
     log = get_logger("app")
 
     app = FastAPI(
-        title="SME AI Operations Agent API",
+        title="OpsPilot API",
         version=__version__,
-        description="WhatsApp-native AI agent + lightweight CRM for UAE SMEs.",
+        description="OpsPilot — an AI customer operations agent for SMEs: typed tool-calls, "
+        "policy-as-code guardrails, human-in-the-loop approval, traced and CI-evaluated.",
         lifespan=lifespan,
     )
 

@@ -1,7 +1,7 @@
 [project]
 name = "sme-api"
 version = "0.1.0"
-description = "FastAPI backend: agent orchestrator + dashboard API for the SME AI Operations Agent."
+description = "FastAPI backend: agent orchestrator + dashboard API for OpsPilot."
 requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.110",

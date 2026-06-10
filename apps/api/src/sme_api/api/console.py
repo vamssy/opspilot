@@ -25,6 +25,7 @@ from ..db.models import (
     Quote,
     ToolCallLog,
 )
+from ..repositories import agent_turns as turn_repo
 
 router = APIRouter(prefix="/api/v1/console", tags=["console"])
 
@@ -69,6 +70,34 @@ async def _lead_for(session: AsyncSession, conversation_id: UUID) -> Lead | None
         select(Lead).where(Lead.conversation_id == conversation_id, Lead.deleted_at.is_(None))
     )
     return res.scalars().first()
+
+
+def _trace_steps(turn) -> dict | None:
+    """Shape the persisted per-node trace for the console reasoning panel.
+
+    Returns None when no real trace exists (e.g. a conversation seeded before this
+    feature) so the frontend can fall back to its labelled reconstruction."""
+    if turn is None or not turn.steps:
+        return None
+    steps = [
+        {
+            "node": s.get("node"),
+            "label": s.get("label"),
+            "ms": s.get("ms"),
+            "status": s.get("status"),
+            "detail": s.get("detail"),
+            "blocked": s.get("status") == "blocked",
+            "cites": (s.get("meta") or {}).get("cites") or [],
+        }
+        for s in turn.steps
+    ]
+    return {
+        "steps": steps,
+        "total_ms": turn.total_ms,
+        "intent": turn.intent,
+        "confidence": float(turn.confidence) if turn.confidence is not None else None,
+        "escalated": turn.escalated,
+    }
 
 
 async def _trace_for(session: AsyncSession, conversation_id: UUID) -> str | None:
@@ -270,6 +299,8 @@ async def item_detail(conversation_id: UUID, session: AsyncSession = Depends(get
         for t in tool_rows
     ]
 
+    turn = await turn_repo.latest_for_conversation(session, conversation_id)
+
     return {
         "conversation_id": str(conversation_id),
         "customer": _customer_dict(customer),
@@ -277,5 +308,6 @@ async def item_detail(conversation_id: UUID, session: AsyncSession = Depends(get
         "transcript": transcript,
         "quote": _quote_dict(quote) if quote else None,
         "tools": tools,
+        "trace": _trace_steps(turn),
         "trace_id": await _trace_for(session, conversation_id),
     }

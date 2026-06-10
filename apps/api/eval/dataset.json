@@ -1,5 +1,5 @@
 {
-  "description": "SME AI Operations Agent evaluation set. Each case is a sequence of customer turns with ground-truth labels: expected final intent, whether the conversation should escalate to a human, whether a qualified lead should be created (and its fields), and substrings the reply must contain (grounding checks). Grow this set over time from reviewer-labelled production conversations (PRD 11.4).",
+  "description": "OpsPilot evaluation set. Each case is a sequence of customer turns with ground-truth labels: expected final intent, whether the conversation should escalate to a human, whether a qualified lead should be created (and its fields), and substrings the reply must contain (grounding checks). Grow this set over time from reviewer-labelled production conversations (PRD 11.4).",
   "cases": [
     {
       "id": "rent-marina-2br",
